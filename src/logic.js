@@ -137,7 +137,7 @@ var Relance = (function () {
     if (reno) {
       var pr = findPeriod(rest, today);
       if (pr) return pr.past ? 'Les travaux prévus ' + pr.label + ' sont-ils faits ?' : 'Les travaux sont-ils toujours prévus ' + pr.label + ' ?';
-      var sr = rest.replace(/\d{1,2}\/\d{1,2}\s*:/g, ' ').replace(new RegExp(NO_ANSWER.source, 'gi'), ' ').replace(/msg|message|[\s,./-]+/gi, '');
+      var sr = rest.replace(/\d{1,2}\/\d{1,2}\s*:/g, ' ').replace(new RegExp(NO_ANSWER.source, 'gi'), ' ').replace(/relance\s*sms|appel|msg|message|[\s,./-]+/gi, '');
       return sr ? 'Où en sont vos travaux ?' : GENERIC_RENO;
     }
     if ((m = rest.match(/rdv\s+impl\w*\s+(?:le\s+)?(\d{1,2}\/\d{1,2})/i))) {
@@ -145,7 +145,7 @@ var Relance = (function () {
     }
     var p = findPeriod(rest, today);
     if (p) return p.past ? 'Le terrassement prévu ' + p.label + ' est-il fait ?' : 'Le terrassement est-il toujours prévu ' + p.label + ' ?';
-    var stripped = rest.replace(/\d{1,2}\/\d{1,2}\s*:/g, ' ').replace(new RegExp(NO_ANSWER.source, 'gi'), ' ').replace(/msg|message|[\s,./-]+/gi, '');
+    var stripped = rest.replace(/\d{1,2}\/\d{1,2}\s*:/g, ' ').replace(new RegExp(NO_ANSWER.source, 'gi'), ' ').replace(/relance\s*sms|appel|msg|message|[\s,./-]+/gi, '');
     if (!stripped) return GENERIC;
     return 'Où en est le terrassement ?';
   }
@@ -161,6 +161,15 @@ var Relance = (function () {
     var sig = sender + (company ? ' de ' + company : '');
     return 'Bonjour ' + (civ || 'Monsieur') + ' ' + lastName(client.name) + ', ' + sig + '. ' +
       buildQuestion(client.comment, today, client.reno) + " N'hésitez pas à m'appeler ou à répondre à ce SMS.";
+  }
+
+  /* Ce qui part dans le commentaire : la réponse notée, ou à défaut la trace de la relance. */
+  function replyFor(client) {
+    var r = norm(client.reply);
+    if (r) return r;
+    if (client.status === 'sent') return 'Relance SMS, pas de réponse';
+    if (client.status === 'call') return 'Appel, pas de réponse';
+    return '';
   }
 
   function buildComment(reply, old, date) {
@@ -263,7 +272,7 @@ var Relance = (function () {
     parseCsv: parseCsv, parseGoogleContacts: parseGoogleContacts, buildPhoneBook: buildPhoneBook,
     findPhone: findPhone, fmtPhone: fmtPhone,
     GENERIC: GENERIC, parseReport: parseReport, groupClients: groupClients, classify: classify,
-    buildQuestion: buildQuestion, buildSms: buildSms, buildComment: buildComment,
+    buildQuestion: buildQuestion, buildSms: buildSms, buildComment: buildComment, replyFor: replyFor,
     normPhone: normPhone, lastName: lastName, ddmm: ddmm
   };
 })();

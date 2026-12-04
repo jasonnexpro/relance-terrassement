@@ -100,7 +100,7 @@ footer{color:var(--mute);font-size:12px;padding:10px 14px}
     </table></div>
 
     <h3>Commentaires à reporter dans Salesforce</h3>
-    <p class="small">Une ligne par affaire, dès qu'une réponse est notée. Collez chaque commentaire dans le champ « Commentaire Terrassement/Cotes ».</p>
+    <p class="small">Une ligne par affaire dès qu'un SMS est envoyé ou qu'une réponse est notée (sans réponse : « Relance SMS, pas de réponse »). Collez chaque commentaire dans le champ « Commentaire Terrassement/Cotes ».</p>
     <div class="row" style="margin:6px 0"><button id="copyAll" type="button">Tout copier (affaire + commentaire)</button><span class="small" id="copyMsg" role="status"></span></div>
     <div class="sheet" style="max-height:none"><table class="out"><thead><tr><th>Affaire</th><th>Nouveau commentaire</th><th></th></tr></thead><tbody id="out"></tbody></table></div>
   </div>
@@ -248,7 +248,7 @@ var Relance = (function () {
     if (reno) {
       var pr = findPeriod(rest, today);
       if (pr) return pr.past ? 'Les travaux prévus ' + pr.label + ' sont-ils faits ?' : 'Les travaux sont-ils toujours prévus ' + pr.label + ' ?';
-      var sr = rest.replace(/\d{1,2}\/\d{1,2}\s*:/g, ' ').replace(new RegExp(NO_ANSWER.source, 'gi'), ' ').replace(/msg|message|[\s,./-]+/gi, '');
+      var sr = rest.replace(/\d{1,2}\/\d{1,2}\s*:/g, ' ').replace(new RegExp(NO_ANSWER.source, 'gi'), ' ').replace(/relance\s*sms|appel|msg|message|[\s,./-]+/gi, '');
       return sr ? 'Où en sont vos travaux ?' : GENERIC_RENO;
     }
     if ((m = rest.match(/rdv\s+impl\w*\s+(?:le\s+)?(\d{1,2}\/\d{1,2})/i))) {
@@ -256,7 +256,7 @@ var Relance = (function () {
     }
     var p = findPeriod(rest, today);
     if (p) return p.past ? 'Le terrassement prévu ' + p.label + ' est-il fait ?' : 'Le terrassement est-il toujours prévu ' + p.label + ' ?';
-    var stripped = rest.replace(/\d{1,2}\/\d{1,2}\s*:/g, ' ').replace(new RegExp(NO_ANSWER.source, 'gi'), ' ').replace(/msg|message|[\s,./-]+/gi, '');
+    var stripped = rest.replace(/\d{1,2}\/\d{1,2}\s*:/g, ' ').replace(new RegExp(NO_ANSWER.source, 'gi'), ' ').replace(/relance\s*sms|appel|msg|message|[\s,./-]+/gi, '');
     if (!stripped) return GENERIC;
     return 'Où en est le terrassement ?';
   }
@@ -272,6 +272,15 @@ var Relance = (function () {
     var sig = sender + (company ? ' de ' + company : '');
     return 'Bonjour ' + (civ || 'Monsieur') + ' ' + lastName(client.name) + ', ' + sig + '. ' +
       buildQuestion(client.comment, today, client.reno) + " N'hésitez pas à m'appeler ou à répondre à ce SMS.";
+  }
+
+  /* Ce qui part dans le commentaire : la réponse notée, ou à défaut la trace de la relance. */
+  function replyFor(client) {
+    var r = norm(client.reply);
+    if (r) return r;
+    if (client.status === 'sent') return 'Relance SMS, pas de réponse';
+    if (client.status === 'call') return 'Appel, pas de réponse';
+    return '';
   }
 
   function buildComment(reply, old, date) {
@@ -374,7 +383,7 @@ var Relance = (function () {
     parseCsv: parseCsv, parseGoogleContacts: parseGoogleContacts, buildPhoneBook: buildPhoneBook,
     findPhone: findPhone, fmtPhone: fmtPhone,
     GENERIC: GENERIC, parseReport: parseReport, groupClients: groupClients, classify: classify,
-    buildQuestion: buildQuestion, buildSms: buildSms, buildComment: buildComment,
+    buildQuestion: buildQuestion, buildSms: buildSms, buildComment: buildComment, replyFor: replyFor,
     normPhone: normPhone, lastName: lastName, ddmm: ddmm
   };
 })();
@@ -463,7 +472,7 @@ function slip(c, i, k){
       <span class="tag ${len>160?'warn':''}">${len} car.${len>160?' (2 SMS)':''}${c.sms != null ? ` · <a href="#" data-act="regen" data-i="${i}">revenir au SMS proposé</a>` : ''}</span></td>
     <td class="c-act">${send}<button type="button" data-act="copy" data-i="${i}">Copier</button><span class="tag" id="cm${i}" role="status"></span></td>
     <td class="c-rep"><input aria-label="Réponse de ${esc(c.name)}" placeholder="ex. trt fait" data-k="reply" data-i="${i}" value="${esc(c.reply)}"></td>
-    <td class="c-new" id="nc${i}">${c.reply.trim() ? esc(Relance.buildComment(c.reply, c.comment, st.date)) : ''}</td>
+    <td class="c-new" id="nc${i}">${esc(Relance.buildComment(Relance.replyFor(c), c.comment, st.date))}</td>
   </tr>`;
 }
 
@@ -474,14 +483,14 @@ function renderList(){
 
 function rowsOut(){
   const out = [];
-  st.clients.forEach(c => { if (!c.reply.trim()) return;
-    c.affaires.forEach(a => out.push([a.opp, Relance.buildComment(c.reply, a.comment, st.date)])); });
+  st.clients.forEach(c => { const r = Relance.replyFor(c); if (!r) return;
+    c.affaires.forEach(a => out.push([a.opp, Relance.buildComment(r, a.comment, st.date)])); });
   return out;
 }
 function renderOut(){
   const r = rowsOut();
   $('out').innerHTML = r.length ? r.map(([o,t],k) => `<tr><td class="opp">${esc(o)}</td><td>${esc(t)}</td><td><button type="button" data-cp="${k}" style="min-height:36px">Copier</button></td></tr>`).join('')
-    : '<tr><td colspan="3" class="empty">Les commentaires apparaîtront ici dès que vous noterez une réponse.</td></tr>';
+    : '<tr><td colspan="3" class="empty">Les commentaires apparaîtront ici dès qu’un SMS est envoyé ou qu’une réponse est notée.</td></tr>';
 }
 function renderMsgs(){
   const m = [];
@@ -565,7 +574,7 @@ $('list').addEventListener('input', e => {
   const t = e.target, k = t.dataset.k; if (!k) return;
   const i = +t.dataset.i, c = st.clients[i];
   if (k === 'sms') { c.sms = t.value; save(); return; }
-  if (k === 'reply') { c.reply = t.value; save(); renderOut(); $('nc' + i).textContent = c.reply.trim() ? Relance.buildComment(c.reply, c.comment, st.date) : ''; return; }
+  if (k === 'reply') { c.reply = t.value; save(); renderOut(); $('nc' + i).textContent = Relance.buildComment(Relance.replyFor(c), c.comment, st.date); return; }
   if (k === 'phone') { c.phone = t.value; save(); return; }
 });
 function remember(c){
