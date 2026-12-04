@@ -4,118 +4,107 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Relance terrassement</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap">
 <style>
-/* VOICE work tool for a site manager, plain and quick
-   IDEA a chantier call sheet: black-on-yellow signage header, ruled client slips below
-   PICTURE the live list of client slips, each with its ready SMS and reply line
-   COLOUR white ground, ink black, signal yellow #ffcf1a header, green sent, red call
-   TYPE Archivo 800 titles + Archivo 400 text
-   LAYOUT header with counts and file button; filter row; slips in one column (two above 1100px) */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121212);--ink:light-dark(#141414,#f2f2f2);--mute:light-dark(#5c5c5c,#a8a8a8);--line:light-dark(#dedede,#333);--card:light-dark(#fafafa,#1b1b1b);--sig:#ffcf1a;--ok:light-dark(#1d7a3e,#5ed38a);--warn:light-dark(#c2271b,#ff7a6e);--blue:light-dark(#1f5fbf,#79a8ff)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
+/* Feuille de relance façon tableur : barre d'outils compacte, onglets, une ligne par client, quadrillage. */
+:root{color-scheme:light;--bg:#fff;--ink:#1f1f1f;--mute:#666;--grid:#d4d4d4;--head:#f3f3f3;--xl:#217346;--xl2:#e6f2ea;--sel:#cfe8d8;--warn:#c2271b;--blue:#1f5fbf;--todo:#fff4c2;--sent:#dbe8fb;--ok:#d9f0de;--call:#fbdcd9;--done:#eeeeee}
+*{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{margin:0}
-body{background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
-.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
-header{background:var(--sig);color:#141414}
-header .top{display:flex;flex-wrap:wrap;gap:16px 28px;align-items:flex-end;justify-content:space-between}
-h1{font-size:clamp(32px,5vw,48px);line-height:1.05;letter-spacing:-.02em;margin:0;font-weight:800}
-header p{margin:6px 0 0;max-width:60ch}
-.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
-.tools label{font-weight:600}
-input,textarea,select,button{font:inherit;font-size:16px}
-input,textarea,select{border:1px solid var(--line);border-radius:8px;padding:9px 11px;background:var(--bg);color:var(--ink)}
-header input{border-color:#141414;background:#fff;color:#141414}
-#date{width:5.5em;text-align:center}
-button,.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 16px;border-radius:8px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);font-weight:600;text-decoration:none;cursor:pointer}
-button:focus-visible,.btn:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
-.primary{background:var(--ink);color:var(--bg)}
-header .primary{background:#141414;color:#fff;border-color:#141414}
-header button{border-color:#141414;background:transparent;color:#141414}
-.sig{margin-top:16px}.sig input{width:12em}
-.counts{display:flex;flex-wrap:wrap;gap:8px 26px;margin-top:22px}
-.counts div{font-size:15px}.counts b{display:block;font-size:34px;line-height:1;font-weight:800;font-variant-numeric:tabular-nums}
-.filters{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;border-bottom:1px solid var(--line)}
-.filters button{flex:none;min-height:40px;border-width:1px;border-color:var(--line)}
-.filters button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.note{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:0 0 16px}
-.note.warn{border-color:var(--warn)}
-.list{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
-@media(min-width:1100px){.list{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.slip{border:1px solid var(--line);border-top:6px solid var(--line);border-radius:10px;padding:16px;background:var(--card);display:grid;gap:10px;align-content:start}
-.slip[data-s=todo]{border-top-color:var(--sig)}.slip[data-s=sent]{border-top-color:var(--blue)}.slip[data-s=replied]{border-top-color:var(--ok)}.slip[data-s=landline],.slip[data-s=call]{border-top-color:var(--warn)}
-.slip h2{margin:0;font-size:22px;line-height:1.15;font-weight:800}
-.meta{display:flex;flex-wrap:wrap;gap:4px 14px;color:var(--mute);font-size:14px}
-.tel{font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--ink);font-weight:600}
-.old{font-size:14px;color:var(--mute);border-left:3px solid var(--line);padding-left:10px}
-textarea{width:100%;resize:vertical;line-height:1.45}
+body{background:var(--bg);color:var(--ink);font:14px/1.4 "Segoe UI",Calibri,Arial,sans-serif}
+input,textarea,select,button{font:inherit;color:inherit}
+button,.btn{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 12px;border:1px solid #bdbdbd;border-radius:3px;background:#fff;font-weight:600;cursor:pointer;text-decoration:none;color:var(--ink);white-space:nowrap}
+button:hover,.btn:hover{background:var(--xl2);border-color:var(--xl)}
+.primary{background:var(--xl);border-color:var(--xl);color:#fff}.primary:hover{background:#185c37;color:#fff}
+:focus-visible{outline:2px solid var(--xl);outline-offset:1px}
+/* barre du haut */
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:8px 14px;background:var(--xl);color:#fff}
+.bar h1{font-size:16px;margin:0 8px 0 0;font-weight:700}
+.bar .btn,.bar button{border-color:#fff;background:#fff;color:var(--xl)}
+.bar .btn:hover,.bar button:hover{background:var(--xl2)}
+.bar label.f{font-size:13px}
+.bar input{border:1px solid #fff;border-radius:3px;padding:4px 6px;background:#fff;color:var(--ink);font-size:13px}
+#date{width:4.2em;text-align:center}#sender{width:7em}#company{width:10em}
+.sp{flex:1}
+.counts{display:flex;gap:6px;flex-wrap:wrap}
+.counts span{background:rgba(255,255,255,.18);border-radius:3px;padding:3px 8px;font-size:13px}.counts b{font-size:14px}
+/* onglets façon feuilles */
+.tabs{display:flex;gap:2px;padding:6px 14px 0;background:var(--head);border-bottom:1px solid var(--grid);overflow-x:auto}
+.tabs button{border:1px solid var(--grid);border-bottom:0;border-radius:4px 4px 0 0;background:#e9e9e9;min-height:30px;font-weight:400}
+.tabs button[aria-pressed=true]{background:#fff;color:var(--xl);font-weight:700;border-bottom:2px solid var(--xl)}
+.wrap{padding:10px 14px}
+.note{border:1px solid var(--grid);border-left:4px solid var(--xl);background:#fafafa;padding:8px 10px;margin:0 0 10px}
+.note.warn{border-left-color:var(--warn)}
+.drop{border:2px dashed var(--grid);padding:40px;text-align:center;margin:10px 0}
+.drop.on{border-color:var(--xl);background:var(--xl2)}
+/* le tableau */
+.sheet{overflow:auto;max-height:calc(100vh - 150px);border:1px solid var(--grid)}
+table{border-collapse:separate;border-spacing:0;width:max-content;min-width:100%}
+th,td{border-right:1px solid var(--grid);border-bottom:1px solid var(--grid);padding:4px 6px;vertical-align:top;text-align:left;background:#fff}
+thead th{position:sticky;top:0;z-index:2;background:var(--head);font-weight:600;font-size:12px;color:#444;white-space:nowrap;padding:6px}
+th.n,td.n{position:sticky;left:0;z-index:1;background:var(--head);color:var(--mute);text-align:center;width:34px;font-size:12px}
+thead th.n{z-index:3}
+td.cl{position:sticky;left:34px;z-index:1;font-weight:700;min-width:170px;max-width:200px}
+thead th.cl{left:34px;z-index:3}
+tr:hover td{background:#f7fbf8}tr:hover td.n{background:var(--sel)}
+td select,td input,td textarea{width:100%;border:1px solid transparent;border-radius:2px;padding:3px 4px;background:transparent}
+td select:hover,td input:hover,td textarea:hover{border-color:var(--grid)}
+td input:focus,td textarea:focus,td select:focus{border-color:var(--xl);background:#fff;outline:none;box-shadow:0 0 0 1px var(--xl)}
+td.st{width:128px;padding:2px}
+td.st select{font-weight:600}
+tr[data-s=todo] td.st{background:var(--todo)}tr[data-s=sent] td.st{background:var(--sent)}tr[data-s=replied] td.st{background:var(--ok)}
+tr[data-s=call] td.st,tr[data-s=landline] td.st{background:var(--call)}tr[data-s=today] td.st,tr[data-s=done] td.st{background:var(--done)}
+td.cl select{width:auto;font-weight:400;font-size:12px;color:var(--mute);padding:0 2px;margin-top:2px}
+.c-dpt{text-align:center;width:44px}
+.c-aff{max-width:120px;font-size:12px}
+.c-tel{width:140px}.c-tel input{font-variant-numeric:tabular-nums;font-weight:600}
+.c-old{max-width:220px;font-size:12px;color:#444}
+.c-sms{width:330px}.c-sms textarea{resize:vertical;min-height:62px;font-size:13px;line-height:1.35}
+.c-act{width:110px}.c-act .btn,.c-act button{width:100%;justify-content:center;min-height:28px;font-size:12px;margin-bottom:4px}
+.c-rep{width:200px}
+.c-new{max-width:260px;font-size:12px;color:var(--xl)}
+.tag{display:block;font-size:11px;color:var(--mute)}.tag.warn,.over{color:var(--warn)}
+.small{font-size:12px;color:var(--mute)}
+.empty{color:var(--mute);padding:20px;text-align:center}
+h3{font-size:15px;margin:22px 0 4px}
+.out td{font-size:13px}.out td.opp{white-space:nowrap;font-weight:600}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.row .grow{flex:1 1 12em}
-.civ{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
-.civ button{border:0;border-radius:0;min-height:40px;padding:0 12px;font-weight:600}
-.civ button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
-.small{font-size:13px;color:var(--mute)}
-.over{color:var(--warn)}
-.preview{font-size:14px;background:var(--bg);border:1px dashed var(--line);border-radius:8px;padding:8px 10px}
-.empty{color:var(--mute);padding:24px 0}
-.drop{border:2px dashed var(--line);border-radius:12px;padding:28px;text-align:center}
-.drop.on{border-color:var(--ink);background:var(--card)}
-table{width:100%;border-collapse:collapse;font-size:15px}
-th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
-th{font-size:14px;color:var(--mute);font-weight:600}
-td.opp{white-space:nowrap;font-weight:600}
-.scroll{overflow-x:auto}
-h3{font-size:26px;line-height:1.1;margin:0 0 6px;font-weight:800}
-footer{color:var(--mute);font-size:13px}
-@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}td.opp{white-space:normal}.counts b{font-size:28px}}
-@media(prefers-reduced-motion:no-preference){.slip{transition:border-color .2s}}
+footer{color:var(--mute);font-size:12px;padding:10px 14px}
 </style>
 </head>
 <body>
-<header class="band">
-  <div class="top">
-    <div>
-      <h1>Relance terrassement</h1>
-      <p>Déposez l'export du rapport « Suivi implantation terrassement ». Un SMS est prêt pour chaque client ; notez ses réponses pour obtenir les commentaires Salesforce.</p>
-    </div>
-    <div class="tools">
-      <label for="date">Date du jour</label><input id="date" inputmode="numeric" maxlength="5">
-      <label class="btn primary" for="file">Charger l'export</label>
-      <input id="file" type="file" accept=".xlsx,.xls,.csv" hidden>
-      <label class="btn" for="gfile">Contacts Google</label>
-      <input id="gfile" type="file" accept=".csv" hidden>
-      <button id="reset" type="button">Nouvelle relance</button>
-    </div>
-  </div>
-  <div class="tools sig">
-    <label for="sender">Signature des SMS</label><input id="sender" placeholder="M. NEX" autocomplete="off">
-    <label for="company">de</label><input id="company" placeholder="Triangle Energie" autocomplete="off">
-  </div>
+<header class="bar">
+  <h1>Relance terrassement</h1>
+  <label class="btn primary" for="file" style="background:#fff;color:var(--xl)">Charger l'export</label>
+  <input id="file" type="file" accept=".xlsx,.xls,.csv" hidden>
+  <label class="btn" for="gfile">Contacts Google</label>
+  <input id="gfile" type="file" accept=".csv" hidden>
+  <label class="f" for="date">Date</label><input id="date" inputmode="numeric" maxlength="5">
+  <label class="f" for="sender">Signature</label><input id="sender" placeholder="M. NEX" autocomplete="off">
+  <label class="f" for="company">de</label><input id="company" placeholder="Triangle Energie" autocomplete="off">
+  <span class="sp"></span>
   <div class="counts" id="counts"></div>
+  <button id="reset" type="button">Nouvelle relance</button>
 </header>
-
-<main class="band">
+<nav class="tabs" id="filters" aria-label="Filtrer les clients"></nav>
+<main class="wrap">
   <div id="msgs"></div>
   <div class="drop" id="drop" hidden>
-    <p><b>Glissez ici l'export Excel</b> du rapport, ou utilisez « Charger l'export ».</p>
+    <p><b>Glissez ici l'export Excel</b> du rapport « Suivi implantation terrassement », ou utilisez « Charger l'export ».</p>
     <p class="small">Pas de colonne téléphone dans votre rapport ? Exportez vos contacts sur contacts.google.com (Exporter, format Google CSV) et chargez le fichier avec « Contacts Google » : la page retrouve chaque client par son numéro d'affaire. Les numéros que vous tapez sont retenus pour les prochaines relances.</p>
   </div>
   <div id="work">
-  <nav class="filters" id="filters" aria-label="Filtrer les clients"></nav>
-  <div class="list" id="list" style="margin-top:16px"></div>
+    <div class="sheet"><table>
+      <thead><tr><th class="n"></th><th class="cl">Client</th><th>Statut</th><th>Dpt</th><th>Affaires</th><th>Téléphone</th><th>Commentaire actuel</th><th>SMS proposé (modifiable)</th><th>Action</th><th>Réponse du client</th><th>Nouveau commentaire</th></tr></thead>
+      <tbody id="list"></tbody>
+    </table></div>
 
-  <section style="margin-top:40px">
     <h3>Commentaires à reporter dans Salesforce</h3>
     <p class="small">Une ligne par affaire, dès qu'une réponse est notée. Collez chaque commentaire dans le champ « Commentaire Terrassement/Cotes ».</p>
-    <div class="row" style="margin:10px 0"><button id="copyAll" type="button">Tout copier (affaire + commentaire)</button><span class="small" id="copyMsg" role="status"></span></div>
-    <div class="scroll"><table><thead><tr><th>Affaire</th><th>Nouveau commentaire</th><th></th></tr></thead><tbody id="out"></tbody></table></div>
-  </section>
+    <div class="row" style="margin:6px 0"><button id="copyAll" type="button">Tout copier (affaire + commentaire)</button><span class="small" id="copyMsg" role="status"></span></div>
+    <div class="sheet" style="max-height:none"><table class="out"><thead><tr><th>Affaire</th><th>Nouveau commentaire</th><th></th></tr></thead><tbody id="out"></tbody></table></div>
   </div>
 </main>
-<footer class="band">Tout reste dans ce navigateur : rien n'est envoyé à Salesforce, à Google ni ailleurs.</footer>
+<footer>Tout reste dans ce navigateur : rien n'est envoyé à Salesforce, à Google ni ailleurs.</footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="logic.js"></script>
@@ -176,37 +165,37 @@ const groupOf = s => s === 'todo' || s === 'call' || s === 'landline' ? 'act' : 
 
 function renderCounts(){
   const n = g => st.clients.filter(c => groupOf(c.status) === g).length;
-  $('counts').innerHTML = [['act','à faire'],['sent','SMS envoyés'],['replied','réponses'],['closed','déjà traités']]
-    .map(([g,l]) => `<div><b>${n(g)}</b>${l}</div>`).join('');
-  $('filters').innerHTML = FILTERS.map(([f,l]) => `<button type="button" data-f="${f}" aria-pressed="${f===filter}">${l}</button>`).join('');
+  $('counts').innerHTML = [['act','à faire'],['sent','envoyés'],['replied','réponses'],['closed','traités']]
+    .map(([g,l]) => `<span><b>${n(g)}</b> ${l}</span>`).join('');
+  $('filters').innerHTML = FILTERS.map(([f,l]) => `<button type="button" data-f="${f}" aria-pressed="${f===filter}">${l} (${f==='all'?st.clients.length:n(f)})</button>`).join('');
 }
 
-function slip(c, i){
+function slip(c, i, k){
   const ph = Relance.normPhone(c.phone), text = smsOf(c), len = text.length;
-  const affs = c.affaires.map(a => a.opp.replace(/_[^_]+$/, '')).join(', ');
+  const affs = [...new Set(c.affaires.map(a => a.num || a.opp.replace(/_[^_]+$/, '')))].join(', ');
   const send = ph.landline
     ? `<a class="btn primary" href="tel:${esc(ph.e164)}" data-act="called" data-i="${i}">Appeler</a>`
-    : ph.e164 ? `<a class="btn primary" href="sms:${esc(ph.e164)}?&body=${encodeURIComponent(text)}" data-act="sent" data-i="${i}">Envoyer le SMS</a>` : '';
-  return `<article class="slip" data-s="${c.status}">
-    <div class="row" style="justify-content:space-between"><h2>${esc(c.name)}</h2>
-      <select aria-label="Statut" data-k="status" data-i="${i}">${Object.keys(LABEL).map(k => `<option value="${k}"${k===c.status?' selected':''}>${LABEL[k]}</option>`).join('')}</select></div>
-    <div class="meta"><span>Dpt ${esc(c.dpt)}</span><span>${esc(affs)}</span>
-      ${ph.landline ? '<span class="over">ligne fixe : le SMS ne passera pas</span>' : ''}</div>
-    <div class="row"><label for="ph${i}" class="small">Téléphone</label><input id="ph${i}" class="grow tel" inputmode="tel" placeholder="06 12 34 56 78" data-k="phone" data-i="${i}" value="${esc(c.phone)}">${SRC[c.phoneSrc] ? `<span class="small ${c.phoneSrc==='google-nom'?'over':''}">${SRC[c.phoneSrc]}</span>` : ''}</div>
-    ${c.comment ? `<div class="old">${esc(c.comment)}</div>` : '<div class="old">Aucun commentaire pour l\'instant.</div>'}
-    <div class="row"><span class="civ" role="group" aria-label="Civilité">${['Monsieur','Madame'].map(v => `<button type="button" data-civ="${v}" data-i="${i}" aria-pressed="${c.civ===v}">${v}</button>`).join('')}</span>
-      <span class="small ${len>160?'over':''}">${len} caractères${len>160?' (2 SMS)':''}</span>
-      ${c.sms != null ? `<button type="button" data-act="regen" data-i="${i}" style="min-height:40px">Revenir au SMS proposé</button>` : ''}</div>
-    <textarea id="sms${i}" rows="4" aria-label="SMS pour ${esc(c.name)}" data-k="sms" data-i="${i}">${esc(text)}</textarea>
-    <div class="row">${send}<button type="button" data-act="copy" data-i="${i}">Copier le SMS</button><span class="small" id="cm${i}" role="status"></span></div>
-    <div class="row"><label class="small" for="rep${i}">Réponse</label><input id="rep${i}" class="grow" placeholder="ex. trt fait la semaine dernière" data-k="reply" data-i="${i}" value="${esc(c.reply)}"></div>
-    ${c.reply.trim() ? `<div class="preview">${esc(Relance.buildComment(c.reply, c.comment, st.date))}</div>` : ''}
-  </article>`;
+    : ph.e164 ? `<a class="btn primary" href="sms:${esc(ph.e164)}?&body=${encodeURIComponent(text)}" data-act="sent" data-i="${i}">Envoyer SMS</a>` : '<span class="tag warn">pas de numéro</span>';
+  const tag = ph.landline ? '<span class="tag warn">ligne fixe : pas de SMS</span>' : SRC[c.phoneSrc] ? `<span class="tag ${c.phoneSrc==='google-nom'?'warn':''}">${SRC[c.phoneSrc]}</span>` : '';
+  return `<tr data-s="${c.status}">
+    <td class="n">${k + 1}</td>
+    <td class="cl">${esc(c.name)}<br><select aria-label="Civilité de ${esc(c.name)}" data-k="civ" data-i="${i}">${['Monsieur','Madame'].map(v => `<option${v===c.civ?' selected':''}>${v}</option>`).join('')}</select></td>
+    <td class="st"><select aria-label="Statut" data-k="status" data-i="${i}">${Object.keys(LABEL).map(s => `<option value="${s}"${s===c.status?' selected':''}>${LABEL[s]}</option>`).join('')}</select></td>
+    <td class="c-dpt">${esc(c.dpt)}</td>
+    <td class="c-aff" title="${esc(c.affaires.map(a => a.opp).join('\n'))}">${esc(affs)}</td>
+    <td class="c-tel"><input aria-label="Téléphone de ${esc(c.name)}" inputmode="tel" placeholder="à saisir" data-k="phone" data-i="${i}" value="${esc(c.phone)}">${tag}</td>
+    <td class="c-old">${c.comment ? esc(c.comment) : '<span class="small">aucun</span>'}</td>
+    <td class="c-sms"><textarea rows="3" aria-label="SMS pour ${esc(c.name)}" data-k="sms" data-i="${i}">${esc(text)}</textarea>
+      <span class="tag ${len>160?'warn':''}">${len} car.${len>160?' (2 SMS)':''}${c.sms != null ? ` · <a href="#" data-act="regen" data-i="${i}">revenir au SMS proposé</a>` : ''}</span></td>
+    <td class="c-act">${send}<button type="button" data-act="copy" data-i="${i}">Copier</button><span class="tag" id="cm${i}" role="status"></span></td>
+    <td class="c-rep"><input aria-label="Réponse de ${esc(c.name)}" placeholder="ex. trt fait" data-k="reply" data-i="${i}" value="${esc(c.reply)}"></td>
+    <td class="c-new" id="nc${i}">${c.reply.trim() ? esc(Relance.buildComment(c.reply, c.comment, st.date)) : ''}</td>
+  </tr>`;
 }
 
 function renderList(){
   const shown = st.clients.map((c,i) => [c,i]).filter(([c]) => filter === 'all' || groupOf(c.status) === filter);
-  $('list').innerHTML = shown.length ? shown.map(([c,i]) => slip(c,i)).join('') : '<p class="empty">Aucun client dans cette liste.</p>';
+  $('list').innerHTML = shown.length ? shown.map(([c,i],k) => slip(c,i,k)).join('') : '<tr><td class="empty" colspan="11">Aucun client dans cette liste.</td></tr>';
 }
 
 function rowsOut(){
@@ -224,10 +213,11 @@ function renderMsgs(){
   const m = [];
   if (info) m.push(`<p class="note">${esc(info)}</p>`);
   const miss = st.clients.filter(c => groupOf(c.status) === 'act' && !Relance.normPhone(c.phone).e164).length;
-  if (st.clients.length && miss) m.push(`<p class="note warn">${miss} client${miss>1?'s':''} à relancer sans numéro. Chargez vos contacts Google (bouton « Contacts Google », fichier exporté depuis contacts.google.com au format Google CSV) ou tapez les numéros dans les fiches : la page les retient pour les prochaines relances.</p>`);
+  if (st.clients.length && miss) m.push(`<p class="note warn">${miss} client${miss>1?'s':''} à relancer sans numéro : chargez vos contacts Google ou tapez les numéros dans la colonne Téléphone (ils seront retenus).</p>`);
   $('msgs').innerHTML = m.join('');
   $('drop').hidden = st.clients.length > 0;
   $('work').hidden = st.clients.length === 0;
+  $('filters').hidden = st.clients.length === 0;
   $('counts').hidden = st.clients.length === 0;
 }
 ['sender','company'].forEach(k => {
@@ -294,14 +284,14 @@ $('list').addEventListener('click', e => {
   if (t.dataset.civ) { c.civ = t.dataset.civ; c.sms = null; save(); renderList(); return; }
   const act = t.dataset.act;
   if (act === 'copy') copy(smsOf(c), $('cm' + t.dataset.i));
-  if (act === 'regen') { c.sms = null; save(); renderList(); }
+  if (act === 'regen') { e.preventDefault(); c.sms = null; save(); renderList(); }
   if (act === 'sent' || act === 'called') { copy(smsOf(c)); if (c.status !== 'replied') { c.status = act === 'sent' ? 'sent' : 'call'; } save(); setTimeout(render, 300); }
 });
 $('list').addEventListener('input', e => {
   const t = e.target, k = t.dataset.k; if (!k) return;
   const i = +t.dataset.i, c = st.clients[i];
   if (k === 'sms') { c.sms = t.value; save(); return; }
-  if (k === 'reply') { c.reply = t.value; save(); renderOut(); return; }
+  if (k === 'reply') { c.reply = t.value; save(); renderOut(); $('nc' + i).textContent = c.reply.trim() ? Relance.buildComment(c.reply, c.comment, st.date) : ''; return; }
   if (k === 'phone') { c.phone = t.value; save(); return; }
 });
 function remember(c){
@@ -316,6 +306,7 @@ $('list').addEventListener('change', e => {
   const t = e.target, k = t.dataset.k; if (!k) return;
   const c = st.clients[+t.dataset.i];
   if (k === 'status') c.status = t.value;
+  if (k === 'civ') { c.civ = t.value; c.sms = null; }
   if (k === 'phone') remember(c);
   if (k === 'reply' && t.value.trim() && groupOf(c.status) !== 'closed') c.status = 'replied';
   if (k === 'sms' && t.value === proposed(c)) c.sms = null;
