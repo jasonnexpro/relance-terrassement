@@ -4,6 +4,7 @@ var Relance = (function () {
 
   var GENERIC = "Avez-vous besoin que je vienne faire l'implantation, ou allez-vous faire le terrassement ?";
   var NO_ANSWER = /pas de r[ée]ponse|r[ée]pondeur|injoignable|ne r[ée]pond pas/i;
+  var RELANCE = /relance\s*sms|^appel\b/i;
   var DONE = /\b(trt|terrassement)\s+(termin[ée]e?|fait|ok|r[ée]alis[ée])/i;
   var L = '(?<![a-zà-ÿ])', R_ = '(?![a-zà-ÿ])';
   var MONTHS = [
@@ -91,7 +92,7 @@ var Relance = (function () {
     var tp = todayPart(client.comment, today);
     if (tp !== null) {
       var first = tp.split(' - ')[0];
-      if (!NO_ANSWER.test(first)) return 'today';
+      if (!NO_ANSWER.test(first) || RELANCE.test(first)) return 'today';
     } else if (DONE.test(norm(client.comment).split(/\s-\s*\d{1,2}\/\d{1,2}\s*:/)[0])) {
       return 'done';
     }
@@ -137,7 +138,7 @@ var Relance = (function () {
     if (reno) {
       var pr = findPeriod(rest, today);
       if (pr) return pr.past ? 'Les travaux prévus ' + pr.label + ' sont-ils faits ?' : 'Les travaux sont-ils toujours prévus ' + pr.label + ' ?';
-      var sr = rest.replace(/\d{1,2}\/\d{1,2}\s*:/g, ' ').replace(new RegExp(NO_ANSWER.source, 'gi'), ' ').replace(/relance\s*sms|appel|msg|message|[\s,./-]+/gi, '');
+      var sr = rest.replace(/\d{1,2}\/\d{1,2}\s*:/g, ' ').replace(new RegExp(NO_ANSWER.source, 'gi'), ' ').replace(/pas de relance n[ée]cessaire|relance\s*sms|appel|msg|message|[\s,./-]+/gi, '');
       return sr ? 'Où en sont vos travaux ?' : GENERIC_RENO;
     }
     if ((m = rest.match(/rdv\s+impl\w*\s+(?:le\s+)?(\d{1,2}\/\d{1,2})/i))) {
@@ -145,7 +146,7 @@ var Relance = (function () {
     }
     var p = findPeriod(rest, today);
     if (p) return p.past ? 'Le terrassement prévu ' + p.label + ' est-il fait ?' : 'Le terrassement est-il toujours prévu ' + p.label + ' ?';
-    var stripped = rest.replace(/\d{1,2}\/\d{1,2}\s*:/g, ' ').replace(new RegExp(NO_ANSWER.source, 'gi'), ' ').replace(/relance\s*sms|appel|msg|message|[\s,./-]+/gi, '');
+    var stripped = rest.replace(/\d{1,2}\/\d{1,2}\s*:/g, ' ').replace(new RegExp(NO_ANSWER.source, 'gi'), ' ').replace(/pas de relance n[ée]cessaire|relance\s*sms|appel|msg|message|[\s,./-]+/gi, '');
     if (!stripped) return GENERIC;
     return 'Où en est le terrassement ?';
   }
@@ -167,6 +168,7 @@ var Relance = (function () {
   function replyFor(client) {
     var r = norm(client.reply);
     if (r) return r;
+    if (client.initial && client.status === client.initial) return ''; /* déjà dans l'export : rien de nouveau */
     if (client.status === 'sent') return 'Relance SMS, pas de réponse';
     if (client.status === 'call') return 'Appel, pas de réponse';
     return '';
