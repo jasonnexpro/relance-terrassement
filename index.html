@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Relance terrassement</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap">
+<style>
+/* VOICE work tool for a site manager, plain and quick
+   IDEA a chantier call sheet: black-on-yellow signage header, ruled client slips below
+   PICTURE the live list of client slips, each with its ready SMS and reply line
+   COLOUR white ground, ink black, signal yellow #ffcf1a header, green sent, red call
+   TYPE Archivo 800 titles + Archivo 400 text
+   LAYOUT header with counts and file button; filter row; slips in one column (two above 1100px) */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121212);--ink:light-dark(#141414,#f2f2f2);--mute:light-dark(#5c5c5c,#a8a8a8);--line:light-dark(#dedede,#333);--card:light-dark(#fafafa,#1b1b1b);--sig:#ffcf1a;--ok:light-dark(#1d7a3e,#5ed38a);--warn:light-dark(#c2271b,#ff7a6e);--blue:light-dark(#1f5fbf,#79a8ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+header{background:var(--sig);color:#141414}
+header .top{display:flex;flex-wrap:wrap;gap:16px 28px;align-items:flex-end;justify-content:space-between}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;letter-spacing:-.02em;margin:0;font-weight:800}
+header p{margin:6px 0 0;max-width:60ch}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.tools label{font-weight:600}
+input,textarea,select,button{font:inherit;font-size:16px}
+input,textarea,select{border:1px solid var(--line);border-radius:8px;padding:9px 11px;background:var(--bg);color:var(--ink)}
+header input{border-color:#141414;background:#fff;color:#141414}
+#date{width:5.5em;text-align:center}
+button,.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 16px;border-radius:8px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);font-weight:600;text-decoration:none;cursor:pointer}
+button:focus-visible,.btn:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.primary{background:var(--ink);color:var(--bg)}
+header .primary{background:#141414;color:#fff;border-color:#141414}
+header button{border-color:#141414;background:transparent;color:#141414}
+.sig{margin-top:16px}.sig input{width:12em}
+.counts{display:flex;flex-wrap:wrap;gap:8px 26px;margin-top:22px}
+.counts div{font-size:15px}.counts b{display:block;font-size:34px;line-height:1;font-weight:800;font-variant-numeric:tabular-nums}
+.filters{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;border-bottom:1px solid var(--line)}
+.filters button{flex:none;min-height:40px;border-width:1px;border-color:var(--line)}
+.filters button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.note{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:0 0 16px}
+.note.warn{border-color:var(--warn)}
+.list{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:1100px){.list{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.slip{border:1px solid var(--line);border-top:6px solid var(--line);border-radius:10px;padding:16px;background:var(--card);display:grid;gap:10px;align-content:start}
+.slip[data-s=todo]{border-top-color:var(--sig)}.slip[data-s=sent]{border-top-color:var(--blue)}.slip[data-s=replied]{border-top-color:var(--ok)}.slip[data-s=landline],.slip[data-s=call]{border-top-color:var(--warn)}
+.slip h2{margin:0;font-size:22px;line-height:1.15;font-weight:800}
+.meta{display:flex;flex-wrap:wrap;gap:4px 14px;color:var(--mute);font-size:14px}
+.tel{font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--ink);font-weight:600}
+.old{font-size:14px;color:var(--mute);border-left:3px solid var(--line);padding-left:10px}
+textarea{width:100%;resize:vertical;line-height:1.45}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.row .grow{flex:1 1 12em}
+.civ{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.civ button{border:0;border-radius:0;min-height:40px;padding:0 12px;font-weight:600}
+.civ button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.small{font-size:13px;color:var(--mute)}
+.over{color:var(--warn)}
+.preview{font-size:14px;background:var(--bg);border:1px dashed var(--line);border-radius:8px;padding:8px 10px}
+.empty{color:var(--mute);padding:24px 0}
+.drop{border:2px dashed var(--line);border-radius:12px;padding:28px;text-align:center}
+.drop.on{border-color:var(--ink);background:var(--card)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:14px;color:var(--mute);font-weight:600}
+td.opp{white-space:nowrap;font-weight:600}
+.scroll{overflow-x:auto}
+h3{font-size:26px;line-height:1.1;margin:0 0 6px;font-weight:800}
+footer{color:var(--mute);font-size:13px}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}td.opp{white-space:normal}.counts b{font-size:28px}}
+@media(prefers-reduced-motion:no-preference){.slip{transition:border-color .2s}}
+</style>
+</head>
+<body>
+<header class="band">
+  <div class="top">
+    <div>
+      <h1>Relance terrassement</h1>
+      <p>Déposez l'export du rapport « Suivi implantation terrassement ». Un SMS est prêt pour chaque client ; notez ses réponses pour obtenir les commentaires Salesforce.</p>
+    </div>
+    <div class="tools">
+      <label for="date">Date du jour</label><input id="date" inputmode="numeric" maxlength="5">
+      <label class="btn primary" for="file">Charger l'export</label>
+      <input id="file" type="file" accept=".xlsx,.xls,.csv" hidden>
+      <button id="reset" type="button">Nouvelle relance</button>
+    </div>
+  </div>
+  <div class="tools sig">
+    <label for="sender">Signature des SMS</label><input id="sender" placeholder="M. NEX" autocomplete="off">
+    <label for="company">de</label><input id="company" placeholder="Triangle Energie" autocomplete="off">
+  </div>
+  <div class="counts" id="counts"></div>
+</header>
+
+<main class="band">
+  <div id="msgs"></div>
+  <div class="drop" id="drop" hidden>
+    <p><b>Glissez ici l'export Excel</b> du rapport, ou utilisez « Charger l'export ».</p>
+    <p class="small">Astuce : ajoutez une fois pour toutes la colonne du téléphone du compte au rapport. Sinon, vous taperez les numéros ici.</p>
+  </div>
+  <nav class="filters" id="filters" aria-label="Filtrer les clients"></nav>
+  <p class="small" id="sample" hidden>Exemple fictif : chargez votre export pour voir vos clients.</p>
+  <div class="list" id="list" style="margin-top:16px"></div>
+
+  <section style="margin-top:40px">
+    <h3>Commentaires à reporter dans Salesforce</h3>
+    <p class="small">Une ligne par affaire, dès qu'une réponse est notée. Collez chaque commentaire dans le champ « Commentaire Terrassement/Cotes ».</p>
+    <div class="row" style="margin:10px 0"><button id="copyAll" type="button">Tout copier (affaire + commentaire)</button><span class="small" id="copyMsg" role="status"></span></div>
+    <div class="scroll"><table><thead><tr><th>Affaire</th><th>Nouveau commentaire</th><th></th></tr></thead><tbody id="out"></tbody></table></div>
+  </section>
+</main>
+<footer class="band">Tout reste dans ce navigateur : rien n'est envoyé à Salesforce, à Google ni ailleurs.</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+/* Logique de l'outil de relance terrassement : fonctions pures, sans accès au réseau. */
+var Relance = (function () {
+  'use strict';
+
+  var GENERIC = "Avez-vous besoin que je vienne faire l'implantation, ou allez-vous faire le terrassement ?";
+  var NO_ANSWER = /pas de r[ée]ponse|r[ée]pondeur|injoignable|ne r[ée]pond pas/i;
+  var DONE = /\b(trt|terrassement)\s+(termin[ée]e?|fait|ok|r[ée]alis[ée])/i;
+  var L = '(?<![a-zà-ÿ])', R_ = '(?![a-zà-ÿ])';
+  var MONTHS = [
+    ['janvier', 'janv', 'jan'], ['février', 'fevrier', 'févr', 'fevr', 'fév', 'fev'], ['mars'],
+    ['avril', 'avr'], ['mai'], ['juin'], ['juillet', 'juil'], ['août', 'aout'],
+    ['septembre', 'sept', 'sep'], ['octobre', 'oct'], ['novembre', 'nov'], ['décembre', 'decembre', 'déc', 'dec']
+  ];
+  var MONTH_RE = MONTHS.reduce(function (a, m) { return a.concat(m); }, []).join('|');
+
+  function norm(s) { return String(s == null ? '' : s).trim(); }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function ddmm(d) { return pad(d.getDate()) + '/' + pad(d.getMonth() + 1); }
+  function monthIndex(w) {
+    w = w.toLowerCase();
+    for (var i = 0; i < 12; i++) if (MONTHS[i].indexOf(w) >= 0) return i + 1;
+    return 0;
+  }
+  function cap(w) { return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase(); }
+
+  /* Lit les lignes de l'export (tableau de tableaux) et rend les affaires. */
+  function parseReport(rows) {
+    var h = -1;
+    for (var i = 0; i < rows.length; i++) {
+      if ((rows[i] || []).some(function (c) { return norm(c) === "Nom de l'opportunité"; })) { h = i; break; }
+    }
+    if (h < 0) throw new Error("Colonne « Nom de l'opportunité » introuvable : est-ce bien l'export du rapport ?");
+    var head = rows[h].map(norm);
+    var col = function (re) { for (var j = 0; j < head.length; j++) if (re.test(head[j])) return j; return -1; };
+    var cOpp = head.indexOf("Nom de l'opportunité");
+    var cDpt = col(/^Dpt/i), cImpl = col(/^Implantation faite/i);
+    var cCom = col(/^Commentaire Terrassement/i), cTel = col(/t[ée]l[ée]phone|mobile/i);
+    var affaires = [];
+    for (var k = h + 1; k < rows.length; k++) {
+      var r = rows[k] || [], opp = norm(r[cOpp]);
+      if (!opp) continue;
+      var m = opp.match(/^(\d+)_(?:[A-Z]\d*_)?(.+)$/);
+      affaires.push({
+        opp: opp, num: m ? m[1] : '', name: m ? m[2].trim() : opp,
+        dpt: cDpt >= 0 ? norm(r[cDpt]) : '', impl: cImpl >= 0 ? norm(r[cImpl]) : '',
+        comment: cCom >= 0 ? norm(r[cCom]) : '', phone: cTel >= 0 ? norm(r[cTel]) : ''
+      });
+    }
+    return { affaires: affaires, hasPhone: cTel >= 0 };
+  }
+
+  /* Un client = même nom et même téléphone (les homonymes à numéros différents restent séparés). */
+  function groupClients(affaires) {
+    var map = {}, out = [];
+    affaires.forEach(function (a) {
+      var key = a.name.toUpperCase() + '|' + a.phone.replace(/\D/g, '').slice(-9);
+      if (!map[key]) {
+        map[key] = { key: key, name: a.name, phone: a.phone, dpt: a.dpt, num: a.num, comment: '', affaires: [] };
+        out.push(map[key]);
+      }
+      var c = map[key];
+      c.affaires.push(a);
+      if (!c.comment && a.comment) c.comment = a.comment;
+    });
+    return out;
+  }
+
+  function normPhone(s) {
+    var d = norm(s).replace(/\D/g, '');
+    if (d.indexOf('33') === 0 && d.length === 11) d = '0' + d.slice(2);
+    if (d.length === 9) d = '0' + d;
+    if (d.length !== 10) return { e164: '', landline: false };
+    return { e164: '+33' + d.slice(1), landline: /^0[1-59]/.test(d) };
+  }
+
+  /* Partie du commentaire écrite aujourd'hui, ou null. */
+  function todayPart(comment, today) {
+    var m = norm(comment).match(/^(\d{1,2})\/(\d{1,2})\s*:\s*(.*)$/);
+    if (!m || +m[1] !== today.getDate() || +m[2] !== today.getMonth() + 1) return null;
+    return m[3].split(/\s-\s*\d{1,2}\/\d{1,2}\s*:/)[0];
+  }
+
+  function classify(client, today) {
+    var tp = todayPart(client.comment, today);
+    if (tp !== null) {
+      var first = tp.split(' - ')[0];
+      if (!NO_ANSWER.test(first)) return 'today';
+    } else if (DONE.test(norm(client.comment).split(/\s-\s*\d{1,2}\/\d{1,2}\s*:/)[0])) {
+      return 'done';
+    }
+    if (normPhone(client.phone).landline) return 'landline';
+    return 'todo';
+  }
+
+  /* Repère une période (« fin novembre », « mi janvier », « debut 2027 »…) et dit si elle est passée. */
+  function findPeriod(text, today) {
+    var t = norm(text), m, mod, label, month, year;
+    var re1 = new RegExp(L + "(fin|mi|d[ée]but)[\\s-]*d'ann[ée]e" + R_, 'i');
+    var re2 = new RegExp(L + '(?:(fin|mi|d[ée]but)[\\s-]+)?(' + MONTH_RE + ')(?:\\s*-\\s*(' + MONTH_RE + '))?' + R_ + '(?:\\s+(20\\d\\d))?', 'i');
+    var re3 = new RegExp(L + '(fin|mi|d[ée]but)\\s+(20\\d\\d)' + R_, 'i');
+    if ((m = t.match(re1))) {
+      mod = m[1].toLowerCase().replace('debut', 'début'); month = 12;
+      label = 'en ' + mod + " d'année";
+    } else if ((m = t.match(re3))) {
+      mod = m[1].toLowerCase().replace('debut', 'début'); year = +m[2];
+      month = mod === 'début' ? 1 : mod === 'mi' ? 6 : 12;
+      label = mod + ' ' + year;
+    } else if ((m = t.match(re2))) {
+      mod = m[1] ? m[1].toLowerCase().replace('debut', 'début') : '';
+      var m1 = monthIndex(m[2]), m2 = m[3] ? monthIndex(m[3]) : 0;
+      month = m2 || m1; year = m[4] ? +m[4] : 0;
+      var name = MONTHS[m1 - 1][0] + (m2 ? '-' + MONTHS[m2 - 1][0] : '');
+      label = (mod === 'mi' ? 'mi-' : mod ? mod + ' ' : 'en ') + name + (year ? ' ' + year : '');
+    } else {
+      return null;
+    }
+    var tm = today.getMonth() + 1, ty = today.getFullYear(), past;
+    if (year && year !== ty) past = year < ty;
+    else if (!year && month !== tm) past = ((month - tm + 12) % 12) >= 6;
+    else if (month !== tm) past = month < tm;
+    else past = mod === 'début' || (mod === 'mi' && today.getDate() >= 15) || (!mod && false);
+    return { label: label, past: past };
+  }
+
+  function buildQuestion(comment, today) {
+    var c = norm(comment), m;
+    var tp = todayPart(c, today);
+    var rest = tp !== null ? c.replace(/^\d{1,2}\/\d{1,2}\s*:\s*/, '') : c;
+    if ((m = rest.match(/rdv\s+impl\w*\s+(?:le\s+)?(\d{1,2}\/\d{1,2})/i))) {
+      return "L'implantation du " + m[1] + ' est-elle faite ? Où en est le terrassement ?';
+    }
+    var p = findPeriod(rest, today);
+    if (p) return p.past ? 'Le terrassement prévu ' + p.label + ' est-il fait ?' : 'Le terrassement est-il toujours prévu ' + p.label + ' ?';
+    var stripped = rest.replace(/\d{1,2}\/\d{1,2}\s*:/g, ' ').replace(new RegExp(NO_ANSWER.source, 'gi'), ' ').replace(/msg|message|[\s,./-]+/gi, '');
+    if (!stripped) return GENERIC;
+    return 'Où en est le terrassement ?';
+  }
+
+  function lastName(full) {
+    return norm(full).split(/\s+/).filter(function (w) { return w === w.toUpperCase() && /[A-Z]/.test(w); })
+      .map(function (w) { return w.split('-').map(cap).join('-'); }).join(' ') || norm(full);
+  }
+
+  function buildSms(client, civ, today, sender, company) {
+    sender = sender == null ? 'M. NEX' : norm(sender);
+    company = company == null ? 'Triangle Energie' : norm(company);
+    var sig = sender + (company ? ' de ' + company : '');
+    return 'Bonjour ' + (civ || 'Monsieur') + ' ' + lastName(client.name) + ', ' + sig + '. ' +
+      buildQuestion(client.comment, today) + " N'hésitez pas à m'appeler ou à répondre à ce SMS.";
+  }
+
+  function buildComment(reply, old, date) {
+    reply = norm(reply);
+    if (!reply) return '';
+    old = norm(old);
+    return date + ' : ' + reply + (old ? ' - ' + old : '');
+  }
+
+  return {
+    GENERIC: GENERIC, parseReport: parseReport, groupClients: groupClients, classify: classify,
+    buildQuestion: buildQuestion, buildSms: buildSms, buildComment: buildComment,
+    normPhone: normPhone, lastName: lastName, ddmm: ddmm
+  };
+})();
+if (typeof module !== 'undefined') module.exports = Relance;
+</script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KEY = 'relance-terrassement-v1';
+const LABEL = {todo:'À relancer', sent:'SMS envoyé', replied:'A répondu', call:'À appeler', landline:'Ligne fixe', today:'Traité aujourd\'hui', done:'Terrassement fait'};
+const FILTERS = [['act','À faire'],['sent','Envoyés'],['replied','Répondus'],['closed','Déjà traités'],['all','Tous']];
+const today = new Date();
+let st = load() || sample();
+let filter = 'act';
+
+function load(){ try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.clients ? s : null; } catch(e){ return null; } }
+function save(){ if (st.sample) return; try { localStorage.setItem(KEY, JSON.stringify(st)); } catch(e){} }
+
+function build(affaires, hasPhone, isSample){
+  const clients = Relance.groupClients(affaires).map(c => Object.assign(c, {
+    status: Relance.classify(c, today), civ: 'Monsieur', sms: null, reply: ''
+  }));
+  return {date: Relance.ddmm(today), hasPhone, clients, sample: !!isSample};
+}
+function sample(){
+  const a = [
+    {opp:'10001_P1_EXEMPLE Paul',num:'10001',name:'EXEMPLE Paul',dpt:'10',impl:'',comment:'15/10 : trt fin novembre',phone:'06 00 00 00 01'},
+    {opp:'10001_P2_EXEMPLE Paul',num:'10001',name:'EXEMPLE Paul',dpt:'10',impl:'',comment:'15/10 : trt fin novembre',phone:'06 00 00 00 01'},
+    {opp:'10002_MODELE Marc',num:'10002',name:'MODELE Marc',dpt:'39',impl:'',comment:'',phone:'06 00 00 00 02'},
+    {opp:'10003_DEMO Luc',num:'10003',name:'DEMO Luc',dpt:'68',impl:'',comment:'15/10 : En attente subvention fevrier-mars 2027',phone:'03 00 00 00 03'}
+  ];
+  return build(a, true, true);
+}
+const SIGKEY = 'relance-terrassement-signature';
+let sig = (() => { try { return JSON.parse(localStorage.getItem(SIGKEY)) || {}; } catch(e){ return {}; } })();
+if (sig.sender == null) sig = {sender: 'M. NEX', company: 'Triangle Energie'};
+const proposed = c => Relance.buildSms(c, c.civ, today, sig.sender, sig.company);
+const smsOf = c => c.sms != null ? c.sms : proposed(c);
+const groupOf = s => s === 'todo' || s === 'call' || s === 'landline' ? 'act' : s === 'sent' ? 'sent' : s === 'replied' ? 'replied' : 'closed';
+
+function renderCounts(){
+  const n = g => st.clients.filter(c => groupOf(c.status) === g).length;
+  $('counts').innerHTML = [['act','à faire'],['sent','SMS envoyés'],['replied','réponses'],['closed','déjà traités']]
+    .map(([g,l]) => `<div><b>${n(g)}</b>${l}</div>`).join('');
+  $('filters').innerHTML = FILTERS.map(([f,l]) => `<button type="button" data-f="${f}" aria-pressed="${f===filter}">${l}</button>`).join('');
+}
+
+function slip(c, i){
+  const ph = Relance.normPhone(c.phone), text = smsOf(c), len = text.length;
+  const affs = c.affaires.map(a => a.opp.replace(/_[^_]+$/, '')).join(', ');
+  const send = ph.landline
+    ? `<a class="btn primary" href="tel:${esc(ph.e164)}" data-act="called" data-i="${i}">Appeler</a>`
+    : ph.e164 ? `<a class="btn primary" href="sms:${esc(ph.e164)}?&body=${encodeURIComponent(text)}" data-act="sent" data-i="${i}">Envoyer le SMS</a>` : '';
+  return `<article class="slip" data-s="${c.status}">
+    <div class="row" style="justify-content:space-between"><h2>${esc(c.name)}</h2>
+      <select aria-label="Statut" data-k="status" data-i="${i}">${Object.keys(LABEL).map(k => `<option value="${k}"${k===c.status?' selected':''}>${LABEL[k]}</option>`).join('')}</select></div>
+    <div class="meta"><span>Dpt ${esc(c.dpt)}</span><span>${esc(affs)}</span>
+      ${ph.e164 ? `<span class="tel">${esc(c.phone)}</span>` : ''}${ph.landline ? '<span class="over">ligne fixe : le SMS ne passera pas</span>' : ''}</div>
+    ${!ph.e164 ? `<div class="row"><label for="ph${i}" class="small">Téléphone</label><input id="ph${i}" class="grow" inputmode="tel" placeholder="06 12 34 56 78" data-k="phone" data-i="${i}" value="${esc(c.phone)}"></div>` : ''}
+    ${c.comment ? `<div class="old">${esc(c.comment)}</div>` : '<div class="old">Aucun commentaire pour l\'instant.</div>'}
+    <div class="row"><span class="civ" role="group" aria-label="Civilité">${['Monsieur','Madame'].map(v => `<button type="button" data-civ="${v}" data-i="${i}" aria-pressed="${c.civ===v}">${v}</button>`).join('')}</span>
+      <span class="small ${len>160?'over':''}">${len} caractères${len>160?' (2 SMS)':''}</span>
+      ${c.sms != null ? `<button type="button" data-act="regen" data-i="${i}" style="min-height:40px">Revenir au SMS proposé</button>` : ''}</div>
+    <textarea id="sms${i}" rows="4" aria-label="SMS pour ${esc(c.name)}" data-k="sms" data-i="${i}">${esc(text)}</textarea>
+    <div class="row">${send}<button type="button" data-act="copy" data-i="${i}">Copier le SMS</button><span class="small" id="cm${i}" role="status"></span></div>
+    <div class="row"><label class="small" for="rep${i}">Réponse</label><input id="rep${i}" class="grow" placeholder="ex. trt fait la semaine dernière" data-k="reply" data-i="${i}" value="${esc(c.reply)}"></div>
+    ${c.reply.trim() ? `<div class="preview">${esc(Relance.buildComment(c.reply, c.comment, st.date))}</div>` : ''}
+  </article>`;
+}
+
+function renderList(){
+  const shown = st.clients.map((c,i) => [c,i]).filter(([c]) => filter === 'all' || groupOf(c.status) === filter);
+  $('list').innerHTML = shown.length ? shown.map(([c,i]) => slip(c,i)).join('') : '<p class="empty">Aucun client dans cette liste.</p>';
+}
+
+function rowsOut(){
+  const out = [];
+  st.clients.forEach(c => { if (!c.reply.trim()) return;
+    c.affaires.forEach(a => out.push([a.opp, Relance.buildComment(c.reply, a.comment, st.date)])); });
+  return out;
+}
+function renderOut(){
+  const r = rowsOut();
+  $('out').innerHTML = r.length ? r.map(([o,t],k) => `<tr><td class="opp">${esc(o)}</td><td>${esc(t)}</td><td><button type="button" data-cp="${k}" style="min-height:36px">Copier</button></td></tr>`).join('')
+    : '<tr><td colspan="3" class="empty">Les commentaires apparaîtront ici dès que vous noterez une réponse.</td></tr>';
+}
+function renderMsgs(){
+  const m = [];
+  if (!st.sample && !st.hasPhone) m.push('<p class="note warn">Votre export n\'a pas de colonne téléphone : tapez les numéros dans les fiches, ou ajoutez la colonne du téléphone du compte au rapport.</p>');
+  $('msgs').innerHTML = m.join('');
+  $('sample').hidden = !st.sample;
+  $('drop').hidden = !st.sample;
+}
+['sender','company'].forEach(k => {
+  $(k).value = sig[k] || '';
+  $(k).addEventListener('input', e => { sig[k] = e.target.value; try { localStorage.setItem(SIGKEY, JSON.stringify(sig)); } catch(_){} renderList(); });
+});
+function render(){ $('date').value = st.date; renderCounts(); renderMsgs(); renderList(); renderOut(); }
+
+async function copy(text, el){
+  try { await navigator.clipboard.writeText(text); if (el) el.textContent = 'Copié'; }
+  catch(e){ if (el) el.textContent = 'Copie refusée : sélectionnez le texte à la main'; }
+  if (el) setTimeout(() => { el.textContent = ''; }, 2500);
+}
+
+function readFile(f){
+  const rd = new FileReader();
+  rd.onload = () => {
+    try {
+      const wb = XLSX.read(new Uint8Array(rd.result), {type:'array'});
+      const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {header:1, raw:false, defval:null});
+      const p = Relance.parseReport(rows);
+      if (!p.affaires.length) throw new Error('Aucune affaire trouvée dans ce fichier.');
+      st = build(p.affaires, p.hasPhone, false); filter = 'act'; save(); render();
+    } catch(e){ $('msgs').innerHTML = `<p class="note warn">Lecture impossible : ${esc(e.message)}</p>`; }
+  };
+  rd.readAsArrayBuffer(f);
+}
+
+$('file').addEventListener('change', e => { if (e.target.files[0]) readFile(e.target.files[0]); e.target.value = ''; });
+['dragover','dragenter'].forEach(t => document.addEventListener(t, e => { e.preventDefault(); $('drop').classList.add('on'); }));
+document.addEventListener('dragleave', () => $('drop').classList.remove('on'));
+document.addEventListener('drop', e => { e.preventDefault(); $('drop').classList.remove('on'); const f = e.dataTransfer.files[0]; if (f) readFile(f); });
+
+$('date').addEventListener('change', e => { const v = e.target.value.trim(); if (/^\d{2}\/\d{2}$/.test(v)) { st.date = v; save(); } render(); });
+let armed = false;
+$('reset').addEventListener('click', e => {
+  if (!armed) { armed = true; e.target.textContent = 'Confirmer : tout effacer ?'; setTimeout(() => { armed = false; e.target.textContent = 'Nouvelle relance'; }, 4000); return; }
+  try { localStorage.removeItem(KEY); } catch(_){}
+  armed = false; e.target.textContent = 'Nouvelle relance'; st = sample(); filter = 'act'; render();
+});
+$('filters').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (b) { filter = b.dataset.f; renderCounts(); renderList(); } });
+
+$('list').addEventListener('click', e => {
+  const t = e.target.closest('[data-i]'); if (!t) return;
+  const c = st.clients[+t.dataset.i];
+  if (t.dataset.civ) { c.civ = t.dataset.civ; c.sms = null; save(); renderList(); return; }
+  const act = t.dataset.act;
+  if (act === 'copy') copy(smsOf(c), $('cm' + t.dataset.i));
+  if (act === 'regen') { c.sms = null; save(); renderList(); }
+  if (act === 'sent' || act === 'called') { copy(smsOf(c)); if (c.status !== 'replied') { c.status = act === 'sent' ? 'sent' : 'call'; } save(); setTimeout(render, 300); }
+});
+$('list').addEventListener('input', e => {
+  const t = e.target, k = t.dataset.k; if (!k) return;
+  const i = +t.dataset.i, c = st.clients[i];
+  if (k === 'sms') { c.sms = t.value; save(); return; }
+  if (k === 'reply') { c.reply = t.value; save(); renderOut(); return; }
+  if (k === 'phone') { c.phone = t.value; save(); return; }
+});
+$('list').addEventListener('change', e => {
+  const t = e.target, k = t.dataset.k; if (!k) return;
+  const c = st.clients[+t.dataset.i];
+  if (k === 'status') c.status = t.value;
+  if (k === 'reply' && t.value.trim() && groupOf(c.status) !== 'closed') c.status = 'replied';
+  if (k === 'sms' && t.value === proposed(c)) c.sms = null;
+  save(); render();
+});
+$('out').addEventListener('click', e => { const b = e.target.closest('[data-cp]'); if (b) copy(rowsOut()[+b.dataset.cp][1], $('copyMsg')); });
+$('copyAll').addEventListener('click', () => copy(rowsOut().map(r => r.join('\t')).join('\n'), $('copyMsg')));
+
+render();
+}
+</script>
+</body>
+</html>

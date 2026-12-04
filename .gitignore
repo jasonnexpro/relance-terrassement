@@ -1,0 +1,4 @@
+test/
+*.xlsx
+*.json
+__pycache__/
