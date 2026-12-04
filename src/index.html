@@ -16,6 +16,7 @@
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#121212);--ink:light-dark(#141414,#f2f2f2);--mute:light-dark(#5c5c5c,#a8a8a8);--line:light-dark(#dedede,#333);--card:light-dark(#fafafa,#1b1b1b);--sig:#ffcf1a;--ok:light-dark(#1d7a3e,#5ed38a);--warn:light-dark(#c2271b,#ff7a6e);--blue:light-dark(#1f5fbf,#79a8ff)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
 .band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
@@ -100,8 +101,8 @@ footer{color:var(--mute);font-size:13px}
     <p><b>Glissez ici l'export Excel</b> du rapport, ou utilisez « Charger l'export ».</p>
     <p class="small">Astuce : ajoutez une fois pour toutes la colonne du téléphone du compte au rapport. Sinon, vous taperez les numéros ici.</p>
   </div>
+  <div id="work">
   <nav class="filters" id="filters" aria-label="Filtrer les clients"></nav>
-  <p class="small" id="sample" hidden>Exemple fictif : chargez votre export pour voir vos clients.</p>
   <div class="list" id="list" style="margin-top:16px"></div>
 
   <section style="margin-top:40px">
@@ -110,6 +111,7 @@ footer{color:var(--mute);font-size:13px}
     <div class="row" style="margin:10px 0"><button id="copyAll" type="button">Tout copier (affaire + commentaire)</button><span class="small" id="copyMsg" role="status"></span></div>
     <div class="scroll"><table><thead><tr><th>Affaire</th><th>Nouveau commentaire</th><th></th></tr></thead><tbody id="out"></tbody></table></div>
   </section>
+  </div>
 </main>
 <footer class="band">Tout reste dans ce navigateur : rien n'est envoyé à Salesforce, à Google ni ailleurs.</footer>
 
@@ -123,26 +125,20 @@ const KEY = 'relance-terrassement-v1';
 const LABEL = {todo:'À relancer', sent:'SMS envoyé', replied:'A répondu', call:'À appeler', landline:'Ligne fixe', today:'Traité aujourd\'hui', done:'Terrassement fait'};
 const FILTERS = [['act','À faire'],['sent','Envoyés'],['replied','Répondus'],['closed','Déjà traités'],['all','Tous']];
 const today = new Date();
-let st = load() || sample();
+let st = load() || empty();
 let filter = 'act';
 
-function load(){ try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.clients ? s : null; } catch(e){ return null; } }
-function save(){ if (st.sample) return; try { localStorage.setItem(KEY, JSON.stringify(st)); } catch(e){} }
+function load(){ try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.clients && s.clients.length ? s : null; } catch(e){ return null; } }
+function save(){ if (!st.clients.length) return; try { localStorage.setItem(KEY, JSON.stringify(st)); } catch(e){} }
 
-function build(affaires, hasPhone, isSample){
+function build(affaires, hasPhone){
   const clients = Relance.groupClients(affaires).map(c => Object.assign(c, {
     status: Relance.classify(c, today), civ: 'Monsieur', sms: null, reply: ''
   }));
-  return {date: Relance.ddmm(today), hasPhone, clients, sample: !!isSample};
+  return {date: Relance.ddmm(today), hasPhone, clients};
 }
-function sample(){
-  const a = [
-    {opp:'10001_P1_EXEMPLE Paul',num:'10001',name:'EXEMPLE Paul',dpt:'10',impl:'',comment:'15/10 : trt fin novembre',phone:'06 00 00 00 01'},
-    {opp:'10001_P2_EXEMPLE Paul',num:'10001',name:'EXEMPLE Paul',dpt:'10',impl:'',comment:'15/10 : trt fin novembre',phone:'06 00 00 00 01'},
-    {opp:'10002_MODELE Marc',num:'10002',name:'MODELE Marc',dpt:'39',impl:'',comment:'',phone:'06 00 00 00 02'},
-    {opp:'10003_DEMO Luc',num:'10003',name:'DEMO Luc',dpt:'68',impl:'',comment:'15/10 : En attente subvention fevrier-mars 2027',phone:'03 00 00 00 03'}
-  ];
-  return build(a, true, true);
+function empty(){
+  return {date: Relance.ddmm(today), hasPhone: true, clients: []};
 }
 const SIGKEY = 'relance-terrassement-signature';
 let sig = (() => { try { return JSON.parse(localStorage.getItem(SIGKEY)) || {}; } catch(e){ return {}; } })();
@@ -199,10 +195,11 @@ function renderOut(){
 }
 function renderMsgs(){
   const m = [];
-  if (!st.sample && !st.hasPhone) m.push('<p class="note warn">Votre export n\'a pas de colonne téléphone : tapez les numéros dans les fiches, ou ajoutez la colonne du téléphone du compte au rapport.</p>');
+  if (st.clients.length && !st.hasPhone) m.push('<p class="note warn">Votre export n\'a pas de colonne téléphone : tapez les numéros dans les fiches, ou ajoutez la colonne du téléphone du compte au rapport.</p>');
   $('msgs').innerHTML = m.join('');
-  $('sample').hidden = !st.sample;
-  $('drop').hidden = !st.sample;
+  $('drop').hidden = st.clients.length > 0;
+  $('work').hidden = st.clients.length === 0;
+  $('counts').hidden = st.clients.length === 0;
 }
 ['sender','company'].forEach(k => {
   $(k).value = sig[k] || '';
@@ -224,7 +221,7 @@ function readFile(f){
       const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {header:1, raw:false, defval:null});
       const p = Relance.parseReport(rows);
       if (!p.affaires.length) throw new Error('Aucune affaire trouvée dans ce fichier.');
-      st = build(p.affaires, p.hasPhone, false); filter = 'act'; save(); render();
+      st = build(p.affaires, p.hasPhone); filter = 'act'; save(); render();
     } catch(e){ $('msgs').innerHTML = `<p class="note warn">Lecture impossible : ${esc(e.message)}</p>`; }
   };
   rd.readAsArrayBuffer(f);
@@ -240,7 +237,7 @@ let armed = false;
 $('reset').addEventListener('click', e => {
   if (!armed) { armed = true; e.target.textContent = 'Confirmer : tout effacer ?'; setTimeout(() => { armed = false; e.target.textContent = 'Nouvelle relance'; }, 4000); return; }
   try { localStorage.removeItem(KEY); } catch(_){}
-  armed = false; e.target.textContent = 'Nouvelle relance'; st = sample(); filter = 'act'; render();
+  armed = false; e.target.textContent = 'Nouvelle relance'; st = empty(); filter = 'act'; render();
 });
 $('filters').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (b) { filter = b.dataset.f; renderCounts(); renderList(); } });
 
