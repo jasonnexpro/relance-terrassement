@@ -156,7 +156,98 @@ var Relance = (function () {
     return date + ' : ' + reply + (old ? ' - ' + old : '');
   }
 
+  /* --- Contacts Google (export CSV) --- */
+
+  function parseCsv(text) {
+    text = String(text || '').replace(/^﻿/, '');
+    var rows = [], row = [], f = '', q = false;
+    for (var i = 0; i < text.length; i++) {
+      var ch = text[i];
+      if (q) {
+        if (ch === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; }
+        else f += ch;
+      } else if (ch === '"') q = true;
+      else if (ch === ',') { row.push(f); f = ''; }
+      else if (ch === '\n' || ch === '\r') {
+        if (ch === '\r' && text[i + 1] === '\n') i++;
+        row.push(f); rows.push(row); row = []; f = '';
+      } else f += ch;
+    }
+    if (f !== '' || row.length) { row.push(f); rows.push(row); }
+    return rows.filter(function (r) { return r.some(function (c) { return c !== ''; }); });
+  }
+
+  var NAME_COLS = ['Name', 'First Name', 'Given Name', 'Middle Name', 'Additional Name', 'Last Name', 'Family Name'];
+
+  function parseGoogleContacts(rows) {
+    var head = (rows[0] || []).map(norm), out = [];
+    var nameIdx = NAME_COLS.map(function (n) { return head.indexOf(n); }).filter(function (i) { return i >= 0; });
+    var fileAs = head.indexOf('File As');
+    var phoneIdx = head.map(function (h, i) { return /^Phone \d+ - Value$/i.test(h) ? i : -1; }).filter(function (i) { return i >= 0; });
+    if (!phoneIdx.length) throw new Error("Ce fichier ne ressemble pas à un export Google Contacts (colonnes « Phone … - Value » introuvables).");
+    for (var k = 1; k < rows.length; k++) {
+      var r = rows[k], seen = {};
+      var name = nameIdx.map(function (i) { return norm(r[i]); })
+        .filter(function (v) { if (!v || seen[v]) return false; seen[v] = 1; return true; }).join(' ');
+      if (!name && fileAs >= 0) name = norm(r[fileAs]);
+      var phones = [];
+      phoneIdx.forEach(function (i) {
+        norm(r[i]).split(':::').forEach(function (p) { p = p.trim(); if (p && phones.indexOf(p) < 0) phones.push(p); });
+      });
+      if (name && phones.length) out.push({ name: name, phones: phones });
+    }
+    return out;
+  }
+
+  function letters(s) {
+    return norm(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z]/g, '');
+  }
+
+  /* Annuaire : numéro d'affaire -> téléphone, plus une liste pour la recherche par nom + département. */
+  function buildPhoneBook(contacts) {
+    var byNum = {}, conflict = {}, people = [];
+    contacts.forEach(function (c) {
+      var phone = c.phones[0], m, re = /(?<!\d)(\d{4,6})(?!\d)/g;
+      while ((m = re.exec(c.name))) {
+        var n = m[1];
+        if (conflict[n]) continue;
+        if (byNum[n] && normPhone(byNum[n]).e164 !== normPhone(phone).e164) { delete byNum[n]; conflict[n] = 1; }
+        else byNum[n] = phone;
+      }
+      var d = c.name.match(/^\s*(\d{2})\s*-/);
+      if (d) people.push({ dpt: d[1], letters: letters(c.name.replace(/\d+/g, ' ')), phone: phone });
+    });
+    return { byNum: byNum, people: people };
+  }
+
+  function findPhone(client, book) {
+    var found = {}, list = [];
+    (client.affaires || []).forEach(function (a) {
+      var p = a.num && book.byNum[a.num];
+      if (p && !found[normPhone(p).e164 || p]) { found[normPhone(p).e164 || p] = 1; list.push(p); }
+    });
+    if (list.length === 1) return { phone: list[0], how: 'num' };
+    if (list.length > 1) return null;
+    var ln = letters(lastName(client.name)), hits = {}, pl = [];
+    if (!ln) return null;
+    book.people.forEach(function (p) {
+      if (p.dpt === norm(client.dpt) && p.letters.indexOf(ln) >= 0) {
+        var key = normPhone(p.phone).e164 || p.phone;
+        if (!hits[key]) { hits[key] = 1; pl.push(p.phone); }
+      }
+    });
+    return pl.length === 1 ? { phone: pl[0], how: 'nom' } : null;
+  }
+
+  function fmtPhone(s) {
+    var e = normPhone(s).e164;
+    if (!e) return norm(s);
+    return ('0' + e.slice(3)).replace(/(\d{2})(?=\d)/g, '$1 ');
+  }
+
   return {
+    parseCsv: parseCsv, parseGoogleContacts: parseGoogleContacts, buildPhoneBook: buildPhoneBook,
+    findPhone: findPhone, fmtPhone: fmtPhone,
     GENERIC: GENERIC, parseReport: parseReport, groupClients: groupClients, classify: classify,
     buildQuestion: buildQuestion, buildSms: buildSms, buildComment: buildComment,
     normPhone: normPhone, lastName: lastName, ddmm: ddmm

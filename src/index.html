@@ -85,6 +85,8 @@ footer{color:var(--mute);font-size:13px}
       <label for="date">Date du jour</label><input id="date" inputmode="numeric" maxlength="5">
       <label class="btn primary" for="file">Charger l'export</label>
       <input id="file" type="file" accept=".xlsx,.xls,.csv" hidden>
+      <label class="btn" for="gfile">Contacts Google</label>
+      <input id="gfile" type="file" accept=".csv" hidden>
       <button id="reset" type="button">Nouvelle relance</button>
     </div>
   </div>
@@ -99,7 +101,7 @@ footer{color:var(--mute);font-size:13px}
   <div id="msgs"></div>
   <div class="drop" id="drop" hidden>
     <p><b>Glissez ici l'export Excel</b> du rapport, ou utilisez « Charger l'export ».</p>
-    <p class="small">Astuce : ajoutez une fois pour toutes la colonne du téléphone du compte au rapport. Sinon, vous taperez les numéros ici.</p>
+    <p class="small">Pas de colonne téléphone dans votre rapport ? Exportez vos contacts sur contacts.google.com (Exporter, format Google CSV) et chargez le fichier avec « Contacts Google » : la page retrouve chaque client par son numéro d'affaire. Les numéros que vous tapez sont retenus pour les prochaines relances.</p>
   </div>
   <div id="work">
   <nav class="filters" id="filters" aria-label="Filtrer les clients"></nav>
@@ -124,6 +126,7 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp
 const KEY = 'relance-terrassement-v1';
 const LABEL = {todo:'À relancer', sent:'SMS envoyé', replied:'A répondu', call:'À appeler', landline:'Ligne fixe', today:'Traité aujourd\'hui', done:'Terrassement fait'};
 const FILTERS = [['act','À faire'],['sent','Envoyés'],['replied','Répondus'],['closed','Déjà traités'],['all','Tous']];
+const SRC = {google:'contacts Google', 'google-nom':'contacts Google, trouvé par le nom : à vérifier', manuel:'retenu'};
 const today = new Date();
 let st = load() || empty();
 let filter = 'act';
@@ -131,10 +134,34 @@ let filter = 'act';
 function load(){ try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.clients && s.clients.length ? s : null; } catch(e){ return null; } }
 function save(){ if (!st.clients.length) return; try { localStorage.setItem(KEY, JSON.stringify(st)); } catch(e){} }
 
+/* Annuaire retenu dans le navigateur : numéro d'affaire -> téléphone (tapé à la main ou venu des contacts Google). */
+const ANNKEY = 'relance-terrassement-annuaire';
+let ann = (() => { try { const a = JSON.parse(localStorage.getItem(ANNKEY)); if (a && a.nums) return a; } catch(e){} return {nums: {}, people: []}; })();
+let info = '';
+function saveAnn(){ try { localStorage.setItem(ANNKEY, JSON.stringify(ann)); } catch(e){} }
+const nums = c => [...new Set(c.affaires.map(a => a.num).filter(Boolean))];
+
+function applyPhones(clients){
+  const gBook = {byNum: {}, people: ann.people || []};
+  Object.keys(ann.nums).forEach(n => { if (ann.nums[n].src === 'google') gBook.byNum[n] = ann.nums[n].phone; });
+  clients.forEach(c => {
+    if (c.phoneSrc === 'export') return;
+    const man = nums(c).map(n => ann.nums[n]).find(e => e && e.src === 'manuel');
+    let ph = '', src = '';
+    if (man) { ph = man.phone; src = 'manuel'; }
+    else { const f = Relance.findPhone(c, gBook); if (f) { ph = f.phone; src = f.how === 'num' ? 'google' : 'google-nom'; } }
+    if (!ph && c.phoneSrc === 'manuel') return;
+    c.phone = ph ? Relance.fmtPhone(ph) : ''; c.phoneSrc = src;
+    if (c.status === 'todo' || c.status === 'landline' || !c.status) c.status = Relance.classify(c, today);
+  });
+}
+
 function build(affaires, hasPhone){
   const clients = Relance.groupClients(affaires).map(c => Object.assign(c, {
-    status: Relance.classify(c, today), civ: 'Monsieur', sms: null, reply: ''
+    phoneSrc: c.phone ? 'export' : '', civ: 'Monsieur', sms: null, reply: '', status: ''
   }));
+  applyPhones(clients);
+  clients.forEach(c => { if (!c.status) c.status = Relance.classify(c, today); });
   return {date: Relance.ddmm(today), hasPhone, clients};
 }
 function empty(){
@@ -164,8 +191,8 @@ function slip(c, i){
     <div class="row" style="justify-content:space-between"><h2>${esc(c.name)}</h2>
       <select aria-label="Statut" data-k="status" data-i="${i}">${Object.keys(LABEL).map(k => `<option value="${k}"${k===c.status?' selected':''}>${LABEL[k]}</option>`).join('')}</select></div>
     <div class="meta"><span>Dpt ${esc(c.dpt)}</span><span>${esc(affs)}</span>
-      ${ph.e164 ? `<span class="tel">${esc(c.phone)}</span>` : ''}${ph.landline ? '<span class="over">ligne fixe : le SMS ne passera pas</span>' : ''}</div>
-    ${!ph.e164 ? `<div class="row"><label for="ph${i}" class="small">Téléphone</label><input id="ph${i}" class="grow" inputmode="tel" placeholder="06 12 34 56 78" data-k="phone" data-i="${i}" value="${esc(c.phone)}"></div>` : ''}
+      ${ph.landline ? '<span class="over">ligne fixe : le SMS ne passera pas</span>' : ''}</div>
+    <div class="row"><label for="ph${i}" class="small">Téléphone</label><input id="ph${i}" class="grow tel" inputmode="tel" placeholder="06 12 34 56 78" data-k="phone" data-i="${i}" value="${esc(c.phone)}">${SRC[c.phoneSrc] ? `<span class="small ${c.phoneSrc==='google-nom'?'over':''}">${SRC[c.phoneSrc]}</span>` : ''}</div>
     ${c.comment ? `<div class="old">${esc(c.comment)}</div>` : '<div class="old">Aucun commentaire pour l\'instant.</div>'}
     <div class="row"><span class="civ" role="group" aria-label="Civilité">${['Monsieur','Madame'].map(v => `<button type="button" data-civ="${v}" data-i="${i}" aria-pressed="${c.civ===v}">${v}</button>`).join('')}</span>
       <span class="small ${len>160?'over':''}">${len} caractères${len>160?' (2 SMS)':''}</span>
@@ -195,7 +222,9 @@ function renderOut(){
 }
 function renderMsgs(){
   const m = [];
-  if (st.clients.length && !st.hasPhone) m.push('<p class="note warn">Votre export n\'a pas de colonne téléphone : tapez les numéros dans les fiches, ou ajoutez la colonne du téléphone du compte au rapport.</p>');
+  if (info) m.push(`<p class="note">${esc(info)}</p>`);
+  const miss = st.clients.filter(c => groupOf(c.status) === 'act' && !Relance.normPhone(c.phone).e164).length;
+  if (st.clients.length && miss) m.push(`<p class="note warn">${miss} client${miss>1?'s':''} à relancer sans numéro. Chargez vos contacts Google (bouton « Contacts Google », fichier exporté depuis contacts.google.com au format Google CSV) ou tapez les numéros dans les fiches : la page les retient pour les prochaines relances.</p>`);
   $('msgs').innerHTML = m.join('');
   $('drop').hidden = st.clients.length > 0;
   $('work').hidden = st.clients.length === 0;
@@ -221,16 +250,34 @@ function readFile(f){
       const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {header:1, raw:false, defval:null});
       const p = Relance.parseReport(rows);
       if (!p.affaires.length) throw new Error('Aucune affaire trouvée dans ce fichier.');
-      st = build(p.affaires, p.hasPhone); filter = 'act'; save(); render();
+      st = build(p.affaires, p.hasPhone); filter = 'act'; info = ''; save(); render();
     } catch(e){ $('msgs').innerHTML = `<p class="note warn">Lecture impossible : ${esc(e.message)}</p>`; }
   };
   rd.readAsArrayBuffer(f);
 }
 
+function readContacts(f, orElse){
+  const rd = new FileReader();
+  rd.onload = () => {
+    let book;
+    try { book = Relance.buildPhoneBook(Relance.parseGoogleContacts(Relance.parseCsv(rd.result))); }
+    catch(e){ if (orElse) return orElse(f); $('msgs').innerHTML = `<p class="note warn">Ce fichier n'est pas un export des contacts Google : ${esc(e.message)}</p>`; return; }
+    Object.keys(ann.nums).forEach(n => { if (ann.nums[n].src === 'google') delete ann.nums[n]; });
+    Object.keys(book.byNum).forEach(n => { if (!ann.nums[n]) ann.nums[n] = {phone: book.byNum[n], src: 'google'}; });
+    ann.people = book.people; saveAnn();
+    const before = st.clients.filter(c => Relance.normPhone(c.phone).e164).length;
+    applyPhones(st.clients); save();
+    const n = st.clients.filter(c => Relance.normPhone(c.phone).e164).length - before;
+    info = `Contacts Google chargés (${book.people.length} contacts). ` + (st.clients.length ? `${n} numéro${n>1?'s':''} trouvé${n>1?'s':''} pour cette relance.` : 'Chargez maintenant l\'export du rapport.');
+    render();
+  };
+  rd.readAsText(f, 'utf-8');
+}
+$('gfile').addEventListener('change', e => { if (e.target.files[0]) readContacts(e.target.files[0]); e.target.value = ''; });
 $('file').addEventListener('change', e => { if (e.target.files[0]) readFile(e.target.files[0]); e.target.value = ''; });
 ['dragover','dragenter'].forEach(t => document.addEventListener(t, e => { e.preventDefault(); $('drop').classList.add('on'); }));
 document.addEventListener('dragleave', () => $('drop').classList.remove('on'));
-document.addEventListener('drop', e => { e.preventDefault(); $('drop').classList.remove('on'); const f = e.dataTransfer.files[0]; if (f) readFile(f); });
+document.addEventListener('drop', e => { e.preventDefault(); $('drop').classList.remove('on'); const f = e.dataTransfer.files[0]; if (!f) return; info = ''; if (/\.csv$/i.test(f.name)) readContacts(f, readFile); else readFile(f); });
 
 $('date').addEventListener('change', e => { const v = e.target.value.trim(); if (/^\d{2}\/\d{2}$/.test(v)) { st.date = v; save(); } render(); });
 let armed = false;
@@ -257,10 +304,19 @@ $('list').addEventListener('input', e => {
   if (k === 'reply') { c.reply = t.value; save(); renderOut(); return; }
   if (k === 'phone') { c.phone = t.value; save(); return; }
 });
+function remember(c){
+  const e = Relance.normPhone(c.phone).e164;
+  nums(c).forEach(n => { if (e) ann.nums[n] = {phone: e, src: 'manuel'}; else if (ann.nums[n] && ann.nums[n].src === 'manuel') delete ann.nums[n]; });
+  saveAnn();
+  c.phoneSrc = e ? 'manuel' : '';
+  if (e) c.phone = Relance.fmtPhone(e);
+  if (c.status === 'todo' || c.status === 'landline') c.status = Relance.classify(c, today);
+}
 $('list').addEventListener('change', e => {
   const t = e.target, k = t.dataset.k; if (!k) return;
   const c = st.clients[+t.dataset.i];
   if (k === 'status') c.status = t.value;
+  if (k === 'phone') remember(c);
   if (k === 'reply' && t.value.trim() && groupOf(c.status) !== 'closed') c.status = 'replied';
   if (k === 'sms' && t.value === proposed(c)) c.sms = null;
   save(); render();
