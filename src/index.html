@@ -119,6 +119,7 @@ const SRC = {google:'contacts Google', 'google-nom':'contacts Google, trouvé pa
 const today = new Date();
 let st = load() || empty();
 let filter = 'act';
+let keep = new Set(); /* lignes modifiées : elles restent dans l'onglet affiché jusqu'au prochain changement d'onglet */
 
 function load(){ try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.clients && s.clients.length ? s : null; } catch(e){ return null; } }
 function save(){ if (!st.clients.length) return; try { localStorage.setItem(KEY, JSON.stringify(st)); } catch(e){} }
@@ -194,7 +195,7 @@ function slip(c, i, k){
 }
 
 function renderList(){
-  const shown = st.clients.map((c,i) => [c,i]).filter(([c]) => filter === 'all' || groupOf(c.status) === filter);
+  const shown = st.clients.map((c,i) => [c,i]).filter(([c]) => filter === 'all' || groupOf(c.status) === filter || keep.has(c));
   $('list').innerHTML = shown.length ? shown.map(([c,i],k) => slip(c,i,k)).join('') : '<tr><td class="empty" colspan="11">Aucun client dans cette liste.</td></tr>';
 }
 
@@ -240,7 +241,7 @@ function readFile(f){
       const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {header:1, raw:false, defval:null});
       const p = Relance.parseReport(rows);
       if (!p.affaires.length) throw new Error('Aucune affaire trouvée dans ce fichier.');
-      st = build(p.affaires, p.hasPhone); filter = 'act'; info = ''; save(); render();
+      st = build(p.affaires, p.hasPhone); filter = 'act'; keep.clear(); info = ''; save(); render();
     } catch(e){ $('msgs').innerHTML = `<p class="note warn">Lecture impossible : ${esc(e.message)}</p>`; }
   };
   rd.readAsArrayBuffer(f);
@@ -274,9 +275,9 @@ let armed = false;
 $('reset').addEventListener('click', e => {
   if (!armed) { armed = true; e.target.textContent = 'Confirmer : tout effacer ?'; setTimeout(() => { armed = false; e.target.textContent = 'Nouvelle relance'; }, 4000); return; }
   try { localStorage.removeItem(KEY); } catch(_){}
-  armed = false; e.target.textContent = 'Nouvelle relance'; st = empty(); filter = 'act'; render();
+  armed = false; e.target.textContent = 'Nouvelle relance'; st = empty(); filter = 'act'; keep.clear(); render();
 });
-$('filters').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (b) { filter = b.dataset.f; renderCounts(); renderList(); } });
+$('filters').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (b) { filter = b.dataset.f; keep.clear(); renderCounts(); renderList(); } });
 
 $('list').addEventListener('click', e => {
   const t = e.target.closest('[data-i]'); if (!t) return;
@@ -285,7 +286,7 @@ $('list').addEventListener('click', e => {
   const act = t.dataset.act;
   if (act === 'copy') copy(smsOf(c), $('cm' + t.dataset.i));
   if (act === 'regen') { e.preventDefault(); c.sms = null; save(); renderList(); }
-  if (act === 'sent' || act === 'called') { copy(smsOf(c)); if (c.status !== 'replied') { c.status = act === 'sent' ? 'sent' : 'call'; } save(); setTimeout(render, 300); }
+  if (act === 'sent' || act === 'called') { copy(smsOf(c)); if (c.status !== 'replied') { c.status = act === 'sent' ? 'sent' : 'call'; } keep.add(c); save(); setTimeout(render, 300); }
 });
 $('list').addEventListener('input', e => {
   const t = e.target, k = t.dataset.k; if (!k) return;
@@ -304,11 +305,17 @@ function remember(c){
 }
 $('list').addEventListener('change', e => {
   const t = e.target, k = t.dataset.k; if (!k) return;
-  const c = st.clients[+t.dataset.i];
+  const i = +t.dataset.i, c = st.clients[i];
+  keep.add(c);
+  if (k === 'reply') {
+    if (t.value.trim() && groupOf(c.status) !== 'closed') c.status = 'replied';
+    const row = t.closest('tr'), sel = row.querySelector('[data-k=status]');
+    row.dataset.s = c.status; sel.value = c.status;
+    save(); renderCounts(); renderMsgs(); renderOut(); return;
+  }
   if (k === 'status') c.status = t.value;
   if (k === 'civ') { c.civ = t.value; c.sms = null; }
   if (k === 'phone') remember(c);
-  if (k === 'reply' && t.value.trim() && groupOf(c.status) !== 'closed') c.status = 'replied';
   if (k === 'sms' && t.value === proposed(c)) c.sms = null;
   save(); render();
 });
