@@ -55,6 +55,7 @@ tr[data-s=todo] td.st{background:var(--todo)}tr[data-s=sent] td.st{background:va
 tr[data-s=call] td.st,tr[data-s=landline] td.st{background:var(--call)}tr[data-s=today] td.st,tr[data-s=done] td.st{background:var(--done)}
 td.cl select{width:auto;font-weight:400;font-size:12px;color:var(--mute);padding:0 2px;margin-top:2px}
 .c-dpt{text-align:center;width:44px}
+.c-prj{width:118px;font-size:12px}.c-prj .reno{color:var(--blue)}
 .c-aff{max-width:120px;font-size:12px}
 .c-tel{width:140px}.c-tel input{font-variant-numeric:tabular-nums;font-weight:600}
 .c-old{max-width:220px;font-size:12px;color:#444}
@@ -94,7 +95,7 @@ footer{color:var(--mute);font-size:12px;padding:10px 14px}
   </div>
   <div id="work">
     <div class="sheet"><table>
-      <thead><tr><th class="n"></th><th class="cl">Client</th><th>Statut</th><th>Dpt</th><th>Affaires</th><th>Téléphone</th><th>Commentaire actuel</th><th>SMS proposé (modifiable)</th><th>Action</th><th>Réponse du client</th><th>Nouveau commentaire</th></tr></thead>
+      <thead><tr><th class="n"></th><th class="cl">Client</th><th>Statut</th><th>Dpt</th><th>Projet</th><th>Affaires</th><th>Téléphone</th><th>Commentaire actuel</th><th>SMS proposé (modifiable)</th><th>Action</th><th>Réponse du client</th><th>Nouveau commentaire</th></tr></thead>
       <tbody id="list"></tbody>
     </table></div>
 
@@ -145,6 +146,7 @@ var Relance = (function () {
     var cOpp = head.indexOf("Nom de l'opportunité");
     var cDpt = col(/^Dpt/i), cImpl = col(/^Implantation faite/i);
     var cCom = col(/^Commentaire Terrassement/i), cTel = col(/t[ée]l[ée]phone|mobile/i);
+    var cProd = col(/^Type de produit/i), cFin = col(/^Type de financement/i);
     var affaires = [];
     for (var k = h + 1; k < rows.length; k++) {
       var r = rows[k] || [], opp = norm(r[cOpp]);
@@ -153,7 +155,8 @@ var Relance = (function () {
       affaires.push({
         opp: opp, num: m ? m[1] : '', name: m ? m[2].trim() : opp,
         dpt: cDpt >= 0 ? norm(r[cDpt]) : '', impl: cImpl >= 0 ? norm(r[cImpl]) : '',
-        comment: cCom >= 0 ? norm(r[cCom]) : '', phone: cTel >= 0 ? norm(r[cTel]) : ''
+        comment: cCom >= 0 ? norm(r[cCom]) : '', phone: cTel >= 0 ? norm(r[cTel]) : '',
+        product: cProd >= 0 ? norm(r[cProd]) : '', fin: cFin >= 0 ? norm(r[cFin]) : ''
       });
     }
     return { affaires: affaires, hasPhone: cTel >= 0 };
@@ -171,6 +174,11 @@ var Relance = (function () {
       var c = map[key];
       c.affaires.push(a);
       if (!c.comment && a.comment) c.comment = a.comment;
+    });
+    out.forEach(function (c) {
+      /* Rénovation seulement si toutes ses affaires en sont : sinon il y a un bâtiment à poser, donc une plateforme. */
+      c.reno = c.affaires.every(function (a) { return /r[ée]novation/i.test(a.product || ''); });
+      c.fin = c.affaires.map(function (a) { return a.fin || ''; }).filter(function (f, i, l) { return f && l.indexOf(f) === i; }).join(' / ');
     });
     return out;
   }
@@ -232,10 +240,17 @@ var Relance = (function () {
     return { label: label, past: past };
   }
 
-  function buildQuestion(comment, today) {
+  var GENERIC_RENO = 'Quand puis-je passer prendre les cotes de votre bâtiment ?';
+  function buildQuestion(comment, today, reno) {
     var c = norm(comment), m;
     var tp = todayPart(c, today);
     var rest = tp !== null ? c.replace(/^\d{1,2}\/\d{1,2}\s*:\s*/, '') : c;
+    if (reno) {
+      var pr = findPeriod(rest, today);
+      if (pr) return pr.past ? 'Les travaux prévus ' + pr.label + ' sont-ils faits ?' : 'Les travaux sont-ils toujours prévus ' + pr.label + ' ?';
+      var sr = rest.replace(/\d{1,2}\/\d{1,2}\s*:/g, ' ').replace(new RegExp(NO_ANSWER.source, 'gi'), ' ').replace(/msg|message|[\s,./-]+/gi, '');
+      return sr ? 'Où en sont vos travaux ?' : GENERIC_RENO;
+    }
     if ((m = rest.match(/rdv\s+impl\w*\s+(?:le\s+)?(\d{1,2}\/\d{1,2})/i))) {
       return "L'implantation du " + m[1] + ' est-elle faite ? Où en est le terrassement ?';
     }
@@ -256,7 +271,7 @@ var Relance = (function () {
     company = company == null ? 'Triangle Energie' : norm(company);
     var sig = sender + (company ? ' de ' + company : '');
     return 'Bonjour ' + (civ || 'Monsieur') + ' ' + lastName(client.name) + ', ' + sig + '. ' +
-      buildQuestion(client.comment, today) + " N'hésitez pas à m'appeler ou à répondre à ce SMS.";
+      buildQuestion(client.comment, today, client.reno) + " N'hésitez pas à m'appeler ou à répondre à ce SMS.";
   }
 
   function buildComment(reply, old, date) {
@@ -440,6 +455,7 @@ function slip(c, i, k){
     <td class="cl">${esc(c.name)}<br><select aria-label="Civilité de ${esc(c.name)}" data-k="civ" data-i="${i}">${['Monsieur','Madame'].map(v => `<option${v===c.civ?' selected':''}>${v}</option>`).join('')}</select></td>
     <td class="st"><select aria-label="Statut" data-k="status" data-i="${i}">${Object.keys(LABEL).map(s => `<option value="${s}"${s===c.status?' selected':''}>${LABEL[s]}</option>`).join('')}</select></td>
     <td class="c-dpt">${esc(c.dpt)}</td>
+    <td class="c-prj">${c.reno == null ? '' : c.reno ? '<b class="reno">Rénovation</b><span class="tag">pas de plateforme</span>' : '<b>Bâtiment</b><span class="tag">plateforme à faire</span>'}${c.fin ? `<span class="tag">${esc(c.fin)}</span>` : ''}</td>
     <td class="c-aff" title="${esc(c.affaires.map(a => a.opp).join('\n'))}">${esc(affs)}</td>
     <td class="c-tel"><input aria-label="Téléphone de ${esc(c.name)}" inputmode="tel" placeholder="à saisir" data-k="phone" data-i="${i}" value="${esc(c.phone)}">${tag}</td>
     <td class="c-old">${c.comment ? esc(c.comment) : '<span class="small">aucun</span>'}</td>
@@ -453,7 +469,7 @@ function slip(c, i, k){
 
 function renderList(){
   const shown = st.clients.map((c,i) => [c,i]).filter(([c]) => filter === 'all' || groupOf(c.status) === filter || keep.has(c));
-  $('list').innerHTML = shown.length ? shown.map(([c,i],k) => slip(c,i,k)).join('') : '<tr><td class="empty" colspan="11">Aucun client dans cette liste.</td></tr>';
+  $('list').innerHTML = shown.length ? shown.map(([c,i],k) => slip(c,i,k)).join('') : '<tr><td class="empty" colspan="12">Aucun client dans cette liste.</td></tr>';
 }
 
 function rowsOut(){

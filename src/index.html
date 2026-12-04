@@ -55,6 +55,7 @@ tr[data-s=todo] td.st{background:var(--todo)}tr[data-s=sent] td.st{background:va
 tr[data-s=call] td.st,tr[data-s=landline] td.st{background:var(--call)}tr[data-s=today] td.st,tr[data-s=done] td.st{background:var(--done)}
 td.cl select{width:auto;font-weight:400;font-size:12px;color:var(--mute);padding:0 2px;margin-top:2px}
 .c-dpt{text-align:center;width:44px}
+.c-prj{width:118px;font-size:12px}.c-prj .reno{color:var(--blue)}
 .c-aff{max-width:120px;font-size:12px}
 .c-tel{width:140px}.c-tel input{font-variant-numeric:tabular-nums;font-weight:600}
 .c-old{max-width:220px;font-size:12px;color:#444}
@@ -94,7 +95,7 @@ footer{color:var(--mute);font-size:12px;padding:10px 14px}
   </div>
   <div id="work">
     <div class="sheet"><table>
-      <thead><tr><th class="n"></th><th class="cl">Client</th><th>Statut</th><th>Dpt</th><th>Affaires</th><th>Téléphone</th><th>Commentaire actuel</th><th>SMS proposé (modifiable)</th><th>Action</th><th>Réponse du client</th><th>Nouveau commentaire</th></tr></thead>
+      <thead><tr><th class="n"></th><th class="cl">Client</th><th>Statut</th><th>Dpt</th><th>Projet</th><th>Affaires</th><th>Téléphone</th><th>Commentaire actuel</th><th>SMS proposé (modifiable)</th><th>Action</th><th>Réponse du client</th><th>Nouveau commentaire</th></tr></thead>
       <tbody id="list"></tbody>
     </table></div>
 
@@ -183,6 +184,7 @@ function slip(c, i, k){
     <td class="cl">${esc(c.name)}<br><select aria-label="Civilité de ${esc(c.name)}" data-k="civ" data-i="${i}">${['Monsieur','Madame'].map(v => `<option${v===c.civ?' selected':''}>${v}</option>`).join('')}</select></td>
     <td class="st"><select aria-label="Statut" data-k="status" data-i="${i}">${Object.keys(LABEL).map(s => `<option value="${s}"${s===c.status?' selected':''}>${LABEL[s]}</option>`).join('')}</select></td>
     <td class="c-dpt">${esc(c.dpt)}</td>
+    <td class="c-prj">${c.reno == null ? '' : c.reno ? '<b class="reno">Rénovation</b><span class="tag">pas de plateforme</span>' : '<b>Bâtiment</b><span class="tag">plateforme à faire</span>'}${c.fin ? `<span class="tag">${esc(c.fin)}</span>` : ''}</td>
     <td class="c-aff" title="${esc(c.affaires.map(a => a.opp).join('\n'))}">${esc(affs)}</td>
     <td class="c-tel"><input aria-label="Téléphone de ${esc(c.name)}" inputmode="tel" placeholder="à saisir" data-k="phone" data-i="${i}" value="${esc(c.phone)}">${tag}</td>
     <td class="c-old">${c.comment ? esc(c.comment) : '<span class="small">aucun</span>'}</td>
@@ -196,7 +198,7 @@ function slip(c, i, k){
 
 function renderList(){
   const shown = st.clients.map((c,i) => [c,i]).filter(([c]) => filter === 'all' || groupOf(c.status) === filter || keep.has(c));
-  $('list').innerHTML = shown.length ? shown.map(([c,i],k) => slip(c,i,k)).join('') : '<tr><td class="empty" colspan="11">Aucun client dans cette liste.</td></tr>';
+  $('list').innerHTML = shown.length ? shown.map(([c,i],k) => slip(c,i,k)).join('') : '<tr><td class="empty" colspan="12">Aucun client dans cette liste.</td></tr>';
 }
 
 function rowsOut(){

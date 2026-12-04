@@ -35,6 +35,7 @@ var Relance = (function () {
     var cOpp = head.indexOf("Nom de l'opportunité");
     var cDpt = col(/^Dpt/i), cImpl = col(/^Implantation faite/i);
     var cCom = col(/^Commentaire Terrassement/i), cTel = col(/t[ée]l[ée]phone|mobile/i);
+    var cProd = col(/^Type de produit/i), cFin = col(/^Type de financement/i);
     var affaires = [];
     for (var k = h + 1; k < rows.length; k++) {
       var r = rows[k] || [], opp = norm(r[cOpp]);
@@ -43,7 +44,8 @@ var Relance = (function () {
       affaires.push({
         opp: opp, num: m ? m[1] : '', name: m ? m[2].trim() : opp,
         dpt: cDpt >= 0 ? norm(r[cDpt]) : '', impl: cImpl >= 0 ? norm(r[cImpl]) : '',
-        comment: cCom >= 0 ? norm(r[cCom]) : '', phone: cTel >= 0 ? norm(r[cTel]) : ''
+        comment: cCom >= 0 ? norm(r[cCom]) : '', phone: cTel >= 0 ? norm(r[cTel]) : '',
+        product: cProd >= 0 ? norm(r[cProd]) : '', fin: cFin >= 0 ? norm(r[cFin]) : ''
       });
     }
     return { affaires: affaires, hasPhone: cTel >= 0 };
@@ -61,6 +63,11 @@ var Relance = (function () {
       var c = map[key];
       c.affaires.push(a);
       if (!c.comment && a.comment) c.comment = a.comment;
+    });
+    out.forEach(function (c) {
+      /* Rénovation seulement si toutes ses affaires en sont : sinon il y a un bâtiment à poser, donc une plateforme. */
+      c.reno = c.affaires.every(function (a) { return /r[ée]novation/i.test(a.product || ''); });
+      c.fin = c.affaires.map(function (a) { return a.fin || ''; }).filter(function (f, i, l) { return f && l.indexOf(f) === i; }).join(' / ');
     });
     return out;
   }
@@ -122,10 +129,17 @@ var Relance = (function () {
     return { label: label, past: past };
   }
 
-  function buildQuestion(comment, today) {
+  var GENERIC_RENO = 'Quand puis-je passer prendre les cotes de votre bâtiment ?';
+  function buildQuestion(comment, today, reno) {
     var c = norm(comment), m;
     var tp = todayPart(c, today);
     var rest = tp !== null ? c.replace(/^\d{1,2}\/\d{1,2}\s*:\s*/, '') : c;
+    if (reno) {
+      var pr = findPeriod(rest, today);
+      if (pr) return pr.past ? 'Les travaux prévus ' + pr.label + ' sont-ils faits ?' : 'Les travaux sont-ils toujours prévus ' + pr.label + ' ?';
+      var sr = rest.replace(/\d{1,2}\/\d{1,2}\s*:/g, ' ').replace(new RegExp(NO_ANSWER.source, 'gi'), ' ').replace(/msg|message|[\s,./-]+/gi, '');
+      return sr ? 'Où en sont vos travaux ?' : GENERIC_RENO;
+    }
     if ((m = rest.match(/rdv\s+impl\w*\s+(?:le\s+)?(\d{1,2}\/\d{1,2})/i))) {
       return "L'implantation du " + m[1] + ' est-elle faite ? Où en est le terrassement ?';
     }
@@ -146,7 +160,7 @@ var Relance = (function () {
     company = company == null ? 'Triangle Energie' : norm(company);
     var sig = sender + (company ? ' de ' + company : '');
     return 'Bonjour ' + (civ || 'Monsieur') + ' ' + lastName(client.name) + ', ' + sig + '. ' +
-      buildQuestion(client.comment, today) + " N'hésitez pas à m'appeler ou à répondre à ce SMS.";
+      buildQuestion(client.comment, today, client.reno) + " N'hésitez pas à m'appeler ou à répondre à ce SMS.";
   }
 
   function buildComment(reply, old, date) {
